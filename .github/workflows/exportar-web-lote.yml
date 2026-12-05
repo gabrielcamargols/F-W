@@ -1,0 +1,48 @@
+name: Exportar versão Web do lote Faun
+on:
+  push:
+    branches: [exportar-web-lote-faun]
+permissions:
+  contents: write
+jobs:
+  exportar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SOURCE_SHA: d8aeac15e5b39eaec19ddad2fcb3a4186fea2517
+      PAGES_REF: 73560d732deddbf1cd18cb5141e0023aa3958acb
+      GODOT_VERSION: 4.7.2-stable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d8aeac15e5b39eaec19ddad2fcb3a4186fea2517
+      - name: Exportar e validar
+        shell: bash
+        run: |
+          set -euo pipefail
+          prefix="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION/Godot_v$GODOT_VERSION"
+          curl -fL --retry 3 "${prefix}_linux.x86_64.zip" -o "$RUNNER_TEMP/godot.zip"
+          curl -fL --retry 3 "${prefix}_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          unzip -jo "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.7.2.stable" "$RUNNER_TEMP/faun-web"
+          unzip -jo "$RUNNER_TEMP/templates.tpz" templates/web_nothreads_release.zip -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          godot="$RUNNER_TEMP/Godot_v${GODOT_VERSION}_linux.x86_64"
+          "$godot" --headless --editor --import
+          "$godot" --headless --export-release Web "$RUNNER_TEMP/faun-web/index.html"
+          "$godot" --headless --quit-after 30
+          for file in index.html index.js index.pck index.wasm; do
+            test -s "$RUNNER_TEMP/faun-web/$file"
+          done
+      - name: Preparar a nova compilação na branch de publicação
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin gh-pages
+          test "$(git rev-parse FETCH_HEAD)" = "$PAGES_REF"
+          git worktree add --detach "$RUNNER_TEMP/faun-pages" FETCH_HEAD
+          cp "$RUNNER_TEMP/faun-web/"* "$RUNNER_TEMP/faun-pages/"
+          git -C "$RUNNER_TEMP/faun-pages" config user.name "github-actions[bot]"
+          git -C "$RUNNER_TEMP/faun-pages" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$RUNNER_TEMP/faun-pages" add .
+          git -C "$RUNNER_TEMP/faun-pages" commit -m "Exporta a versão Web dos nove Faun" -m "Exportação do código-fonte $SOURCE_SHA."
+          git -C "$RUNNER_TEMP/faun-pages" push origin HEAD:refs/heads/faun-web-compilado
