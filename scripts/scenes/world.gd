@@ -896,6 +896,8 @@ func _cercas_chunk(k: Vector2i, n: Node2D) -> void:
 				cs.texture = _tex_png("res://assets/cercas/%s_%d.png" % [mat, m])
 				cs.offset = Vector2(0, -T / 2.0)
 				cs.position = Vector2(x * T, y * T + T / 2.0)
+				if modo_3d:
+					cs.set_meta("cerca_3d", [mat, m])
 				n.add_child(cs)
 			var cv := Vector2i(x, y)
 			if _pilares.has(cv):
@@ -969,6 +971,8 @@ func _montar_cidade() -> void:
 		s.texture = tex
 		s.offset = Vector2(0, -tex.get_height() / 2.0)
 		s.position = Vector2((p["x0"] + p["larg"] / 2.0) * T, (p["y0"] + p["alt"]) * T + 10)
+		if modo_3d and EstruturasMapa3D.TELHADOS.has(p["tipo"]):
+			s.set_meta("casa_3d", [p["tipo"], Vector2(p["larg"], p["alt"])])
 		mundo.add_child(s)
 		if p["tipo"] != "fonte":
 			_sombra_base(s, tex.get_width() * s.scale.x)
@@ -994,7 +998,9 @@ func _montar_cidade() -> void:
 			d.position = _centro(t)
 			chao.add_child(d)
 			continue
-		_sprite(tex, t, mundo, Vector2(0, -2))
+		var s := _sprite(tex, t, mundo, Vector2(0, -2))
+		if modo_3d and o["tipo"] == "cerca_viva":
+			s.set_meta("canteiro_3d", true)
 	for pl in g.placas:
 		_sprite(_tex_png("res://assets/mapa/placa.png"), pl["tile"], mundo)
 	for n in g.npcs:

@@ -5,7 +5,8 @@ extends Node3D
 ##  - chão: as camadas 2D de terreno (blocos, água, transições, névoa) são renderizadas num
 ##    SubViewport em volta do jogador e aplicadas num plano 3D deitado;
 ##  - paredões: blocos 3D com altura, topo e paredes com as texturas de cada bioma;
-##  - árvores, pedras, capim, cercas, prédios: imagens de pé viradas para a câmera (MultiMesh);
+##  - cercas, cercas vivas e casas: volumes alinhados à grade do mapa;
+##  - árvores, pedras, capim e outras decorações: imagens de pé viradas para a câmera (MultiMesh);
 ##  - personagens: Sprite3D sincronizados com os atores 2D a cada quadro.
 ## 1 unidade 3D = 1 bloco (64 px). x2D → X, y2D → Z.
 
@@ -13,6 +14,8 @@ const T := 64.0
 const ALT_PLATO := 1.25
 const VP := 2048
 const CHAO_CAMADAS := ["FundoMar", "Blocos", "Agua", "Lava", "Platos", "Bordas", "DecalquesChao", "Nevoa"]
+const TEX_CERCA_VIVA := "res://assets/cercas/cerca_viva_10.png"
+const SHADER_ESTRUTURA := preload("res://shaders/estrutura_mapa.gdshader")
 
 var w  # cena do mundo (world.gd)
 var vp: SubViewport
@@ -23,6 +26,7 @@ var _chunks := {}          # Vector2i -> Node3D
 var _atores := {}          # Actor -> [Sprite3D, MeshInstance3D sombra]
 var _mats_bloco := {}
 var _mats_bb := {}
+var _mats_estrutura := {}
 var _quad: QuadMesh
 var _plano_sombra: PlaneMesh
 var _mat_sombra: ShaderMaterial
@@ -263,6 +267,42 @@ func _atualizar_vazado() -> void:
 	_foco_vazado = f
 	for m in _mats_bb.values():
 		(m as ShaderMaterial).set_shader_parameter("foco", f)
+	for m in _mats_estrutura.values():
+		(m as ShaderMaterial).set_shader_parameter("foco", f)
+
+
+func _st_estrutura(grupos: Dictionary, caminho := "") -> SurfaceTool:
+	if not grupos.has(caminho):
+		grupos[caminho] = _novo_st()
+	return grupos[caminho]
+
+
+func _mat_estrutura(caminho: String) -> ShaderMaterial:
+	if not _mats_estrutura.has(caminho):
+		var mat := ShaderMaterial.new()
+		mat.shader = SHADER_ESTRUTURA
+		if caminho != "":
+			mat.set_shader_parameter("tex", w._tex_png(caminho))
+		mat.set_shader_parameter("foco", _foco_vazado)
+		_mats_estrutura[caminho] = mat
+	return _mats_estrutura[caminho]
+
+
+func _estrutura(s: Sprite2D, base: Vector3, cor: Color, grupos: Dictionary) -> bool:
+	if s.has_meta("cerca_3d"):
+		var dados: Array = s.get_meta("cerca_3d")
+		var caminho := TEX_CERCA_VIVA if dados[0] == "cerca_viva" else ""
+		EstruturasMapa3D.cerca(_st_estrutura(grupos, caminho), base + Vector3.FORWARD * 0.5, dados[1], dados[0], cor)
+		return true
+	if s.has_meta("casa_3d"):
+		var dados: Array = s.get_meta("casa_3d")
+		var fachada := _st_estrutura(grupos, s.texture.resource_path)
+		EstruturasMapa3D.casa(_st_estrutura(grupos), fachada, base + Vector3.FORWARD * (10.0 / T), dados[1], dados[0], cor)
+		return true
+	if s.has_meta("canteiro_3d"):
+		EstruturasMapa3D.canteiro(_st_estrutura(grupos, TEX_CERCA_VIVA), base, cor)
+		return true
+	return false
 
 func _mat_bb(tex: Texture2D, vento: bool) -> ShaderMaterial:
 	var chave := [tex, vento]
@@ -278,6 +318,7 @@ func _mat_bb(tex: Texture2D, vento: bool) -> ShaderMaterial:
 
 func _estaticos(fonte: Node, _rotulo: String) -> Node3D:
 	var grupos := {}   # [tex, vento] -> Array de dados
+	var estruturas := {}  # caminho da textura -> SurfaceTool, uma malha por pedaço
 	var sombras: Array = []
 	for s in fonte.get_children():
 		if not (s is Sprite2D) or s.texture == null or not s.visible:
@@ -298,16 +339,30 @@ func _estaticos(fonte: Node, _rotulo: String) -> Node3D:
 		var bi: int = w.g.bi(tx, ty)
 		if bi != WorldGen.MAR and bi != 0 and not Game.liberado(WorldGen.BIOMAS[bi]):
 			bloqueado = true
+		var cor := Color(0.22, 0.2, 0.3) if bloqueado else Color.WHITE
+		var base := p3(p, h)
+		if _estrutura(s, base, cor, estruturas):
+			continue
 		var chave := [tex, vento]
 		if not grupos.has(chave):
 			grupos[chave] = []
 		var flip: bool = s.flip_h != (sc.x < 0)
-		grupos[chave].append({"pos": p3(p, h), "w": ws / T, "h": hs / T, "cx": s.offset.x / tex.get_width(), "cy": -s.offset.y / tex.get_height(),
-			"flip": -1.0 if flip else 1.0, "cor": Color(0.22, 0.2, 0.3) if bloqueado else Color.WHITE})
+		grupos[chave].append({"pos": base, "w": ws / T, "h": hs / T, "cx": s.offset.x / tex.get_width(), "cy": -s.offset.y / tex.get_height(),
+			"flip": -1.0 if flip else 1.0, "cor": cor})
 		if ws > 50 and not String(tex.resource_path).contains("capim"):
 			sombras.append([p3(p, h + 0.02), ws / T])
 	var no := Node3D.new()
 	add_child(no)
+	if not estruturas.is_empty():
+		var malha := ArrayMesh.new()
+		for caminho in estruturas:
+			var st: SurfaceTool = estruturas[caminho]
+			st.set_material(_mat_estrutura(caminho))
+			st.commit(malha)
+		var instancia := MeshInstance3D.new()
+		instancia.name = "EstruturasMapa"
+		instancia.mesh = malha
+		no.add_child(instancia)
 	for chave in grupos:
 		var lista: Array = grupos[chave]
 		var mm := MultiMesh.new()
