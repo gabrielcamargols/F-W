@@ -34,6 +34,7 @@ var centros := {}            # bioma -> Vector2i
 var cfg: Dictionary
 var semente := 0
 var r_cid := 22.0
+var relevo: Relevo   # relevo 2,5D (Terrain3D), quando existir
 
 
 func ch(x: int, y: int) -> String:

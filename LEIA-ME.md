@@ -144,6 +144,29 @@ painel FileSystem) e use a aba **2D**. O jogo lê essa cena toda vez que abre (`
 Salve com **Ctrl+S** e rode o jogo (F5).
 Para recomeçar do mapa gerado: `godot --path . -- --congelar-mapa forcar` (apaga as edições).
 
+## Relevo 3D (Terrain3D)
+
+O chão do mundo é um relevo de verdade feito com o addon **Terrain3D** (`addons/terrain_3d`, v1.1.0):
+morros na Floresta, campos suaves no Vale, montanhas em degraus com neve nos Penhascos, vulcão com
+cratera na Caldeira, mesas no Cânion, praias de areia na costa, rios que descem até o mar com
+cachoeiras, riachos, pontes de madeira e mata densa. As estradas cortam o relevo em **rampas**, e
+cada bioma tem passagens abertas a partir do anel de estradas (os pilares marcam a entrada).
+
+Como funciona: o mapa 2D continua sendo a regra do jogo (onde se anda, capim, objetos). Um gerador
+lê esse mapa e cria as alturas, as texturas e a água; quando o terreno fica íngreme demais vira
+paredão, e trechos que ficariam isolados ganham uma rampa ou uma pinguela.
+
+**Refazer o relevo depois de editar o mapa** (precisa de Python 3 com `numpy`, `scipy` e `pillow`):
+1. `godot --path . -- --exportar-mapa2d` → salva `terreno3d/fonte/mapa_2d.json`
+2. `python3 tools/gerar_relevo.py terreno3d/fonte/mapa_2d.json terreno3d` → alturas, texturas, água
+   (mostra quanto de cada bioma dá para andar e salva `terreno3d/fonte/previa.png`)
+3. `godot --path . -- --importar-relevo` → grava `terreno3d/dados` e `terreno3d/assets.res`
+
+Ajustes: `data/config.json` → `"terreno3d": false` volta ao chão plano antigo;
+`"camera_relevo_recuo"` (padrão 1.3) afasta a câmera. Teste: `-- --relevo-teste shots=pasta`
+confere se todo bioma é alcançável a pé, se cada passagem dá para atravessar andando e tira fotos.
+Na versão web o export usa `variant/extensions_support` (o Terrain3D é uma GDExtension).
+
 ## Jogar a demo (laboratório → primeiro chefe)
 
 1. Abra a pasta no Godot 4.7 e aperte **F5**. No navegador: https://gabrielcamargols.github.io/F-W/

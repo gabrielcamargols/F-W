@@ -63,6 +63,8 @@ func _ready() -> void:
 	_montar_tiles()
 	_montar_bordas()
 	_montar_cidade()
+	if g.relevo:
+		_montar_passagens()
 	y_longe = 0.0
 	y_perto = 1.0
 	e_longe = 1.0
@@ -956,6 +958,37 @@ func _decorar_plato_mundo(x: int, y: int, t: Vector2i, bid: String, n: Node2D) -
 	elif h < 12:
 		var s := _sprite(_tex_obj("arbusto" if h % 3 != 0 else "pedra", bid, -1 if h % 3 != 0 else h % 2), t, n, Vector2((h % 7) - 3, -8))
 		s.scale = Vector2(0.75, 0.75)
+
+
+## Relevo 2,5D: cada estrada que cruza a crista entre dois biomas é uma passagem, marcada por
+## dois pilares com o estandarte do bioma de destino (um de cada lado da estrada).
+func _montar_passagens() -> void:
+	var feitas: Array = []
+	for ps in g.relevo.passagens:
+		var de := Vector2(ps["de"][0], ps["de"][1])
+		var para := Vector2(ps["para"][0], ps["para"][1])
+		var meio := (de + para) / 2.0 + Vector2(0.5, 0.5)
+		var perto := false
+		for f in feitas:
+			if f.distance_to(meio) < 5.0:
+				perto = true
+		if perto:
+			continue
+		feitas.append(meio)
+		var bios: Array = ps["biomas"]
+		var dirv := (para - de).normalized()
+		var lado := Vector2(-dirv.y, dirv.x)
+		for k in 2:
+			var bid: String = WorldGen.BIOMAS[int(bios[k])]
+			var tx := _tex_png("res://assets/cidade/pilar_%s.png" % bid)
+			if tx == null:
+				continue
+			for sgn in [-1.0, 1.0]:
+				var sp := Sprite2D.new()
+				sp.texture = tx
+				sp.offset = Vector2(0, -tx.get_height() / 2.0 + 6)
+				sp.position = (meio + lado * sgn * 2.3 + dirv * (k - 0.5) * 1.6) * T
+				mundo.add_child(sp)
 
 
 # ---------------- Cidade Central ----------------

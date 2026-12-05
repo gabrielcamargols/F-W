@@ -32,6 +32,7 @@ var _plano_sombra: PlaneMesh
 var _mat_sombra: ShaderMaterial
 var _alvo_cam := Vector3.ZERO
 var tremor := 0.0
+var terreno: Terreno3DMundo   # relevo Terrain3D (quando existe)
 
 
 static func p3(p: Vector2, h: float = 0.0) -> Vector3:
@@ -49,6 +50,18 @@ func setup(p_w) -> void:
 	_mat_sombra.shader = load("res://shaders/sombra_blob.gdshader")
 	_chao_viewport()
 	_ambiente()
+	if w.g.relevo != null:
+		terreno = Terreno3DMundo.new()
+		add_child(terreno)
+		terreno.setup(w, cam)
+		chao.visible = false
+		# no relevo, o SubViewport só guarda as marcas no chão (batalha, mira) e a névoa
+		vp.transparent_bg = true
+		for nome in ["FundoMar", "Blocos", "Agua", "Lava", "Platos", "Bordas"]:
+			var n: CanvasItem = vp.get_node_or_null(nome)
+			if n:
+				n.visible = false
+		terreno.definir_sobreposicao(vp.get_texture(), Vector2.ZERO, VP)
 	# o desenho 2D do mundo (atores, objetos) fica escondido: só a lógica continua valendo
 	w.mundo.visible = false
 	var c2: Camera2D = w.jogador.get_node_or_null("Camera")
@@ -130,7 +143,8 @@ func _foco() -> Vector3:
 func _posicionar_camera(peso: float) -> void:
 	_alvo_cam = _alvo_cam.lerp(_foco(), peso)
 	var alvo := _alvo_cam + Vector3(0, 0.9, 0)
-	var t := alvo + Vector3(0, 9.4, 10.2)
+	# com relevo a câmera recua um pouco para dar leitura de morros e vales
+	var t := alvo + Vector3(0, 9.4, 10.2) * (float(GameData.cfg("camera_relevo_recuo", 1.3)) if terreno else 1.0)
 	if tremor > 0.0:
 		t += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * tremor * 0.12
 	cam.transform = Transform3D(Basis.looking_at(alvo - t, Vector3.UP), t)
@@ -157,6 +171,8 @@ func _altura_tile(x: int, y: int) -> float:
 
 
 func _altura_px(p: Vector2) -> float:
+	if terreno:
+		return terreno.altura(p)
 	return _altura_tile(floori(p.x / T), floori((p.y - 16.0) / T))
 
 
@@ -167,6 +183,8 @@ func _process(dt: float) -> void:
 	_atualizar_vazado()
 	cam2d.position = pj.round()
 	chao.position = Vector3(cam2d.position.x / T, 0.0, cam2d.position.y / T)
+	if terreno:
+		terreno.definir_sobreposicao(vp.get_texture(), cam2d.position - Vector2(VP, VP) / 2.0, VP)
 	_posicionar_camera(clampf(dt * 6.0, 0.0, 1.0))
 	tremor = maxf(0.0, tremor - dt * 3.0)
 	_sincronizar_atores()
@@ -333,7 +351,7 @@ func _estaticos(fonte: Node, _rotulo: String) -> Node3D:
 			hs *= 0.62
 		var tx := floori(p.x / T)
 		var ty := floori((p.y - 16.0) / T)
-		var h := _altura_tile(tx, ty)
+		var h := _altura_px(p) if terreno else _altura_tile(tx, ty)
 		var vento: bool = s.material != null and s.material == w._mat_vento
 		var bloqueado := false
 		var bi: int = w.g.bi(tx, ty)
@@ -400,7 +418,8 @@ func chunk_criado(k: Vector2i, n: Node2D) -> void:
 	if _chunks.has(k):
 		return
 	var no := _estaticos(n, "chunk")
-	_bloco_chunk(k, no)
+	if terreno == null:
+		_bloco_chunk(k, no)
 	_chunks[k] = no
 
 

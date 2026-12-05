@@ -61,6 +61,7 @@ func _ready() -> void:
 	rng.randomize()
 	get_tree().root.theme = UIKit.tema()
 	HudFW.precarregar()
+	print("Relevo 3D (Terrain3D): ", "ligado" if Relevo.disponivel() else "desligado")
 	_camada = CanvasLayer.new()
 	_camada.layer = 100
 	add_child(_camada)
@@ -81,6 +82,13 @@ func _ready() -> void:
 		add_child(load("res://tools/congelar_mapa.gd").new())
 	if "--mundo-previa" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/mundo_previa.gd").new())
+	if "--exportar-mapa2d" in OS.get_cmdline_user_args():
+		Relevo.desligado = true
+		add_child(load("res://tools/relevo_dump.gd").new())
+	if "--importar-relevo" in OS.get_cmdline_user_args():
+		add_child(load("res://tools/relevo_importar.gd").new())
+	if "--relevo-teste" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/relevo_teste.gd").new())
 	if "--gah-dirs" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/gah_dirs.gd").new())
 	if "--toque-teste" in OS.get_cmdline_user_args():
@@ -243,6 +251,8 @@ func mundo() -> WorldGen:
 			raiz.free()
 		else:
 			mundo_gen.gerar(GameData.mundo)
+		if Relevo.disponivel():
+			mundo_gen.relevo = Relevo.aplicar(mundo_gen)
 	return mundo_gen
 
 
