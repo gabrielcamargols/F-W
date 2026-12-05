@@ -16,19 +16,22 @@ var largura_max := INF     # limita criaturas compridas (proporção da altura)
 var _t := 0.0
 var _tag: Label
 var _pulo := 0.0
-var folha := false        # folha de animação 4x4 (linhas: frente, costas, esquerda, direita)
+var folha := false
+var _folha_oito_direcoes := false
 var dir_linha := 0
 var _anim_t := 0.0
 const CICLO := [1, 2, 3, 2]
+const COLUNA_REPOUSO_8 := 2
 
 
 static var _mat_volume: ShaderMaterial
 static var _mat_volume_folha: ShaderMaterial
+static var _mat_volume_folha_oito_direcoes: ShaderMaterial
 
 
-## Materiais compartilhados do "efeito 3D" (relevo e luz): um para pose única, outro para folha 4×4.
+## Materiais compartilhados do "efeito 3D" para a pose única e cada grade de animação.
 ## Desligado: o Gah pediu as artes sem o efeito 3D (retorna null = desenho original).
-static func material_volume(de_folha := false) -> ShaderMaterial:
+static func material_volume(de_folha := false, oito_direcoes := false) -> ShaderMaterial:
 	if not bool(GameData.cfg("efeito_volume", false)):
 		return null
 	if _mat_volume == null:
@@ -37,6 +40,10 @@ static func material_volume(de_folha := false) -> ShaderMaterial:
 		_mat_volume_folha = ShaderMaterial.new()
 		_mat_volume_folha.shader = _mat_volume.shader
 		_mat_volume_folha.set_shader_parameter("quadros", Vector2(4, 4))
+		_mat_volume_folha_oito_direcoes = _mat_volume_folha.duplicate() as ShaderMaterial
+		_mat_volume_folha_oito_direcoes.set_shader_parameter("quadros", Vector2(6, 8))
+	if de_folha and oito_direcoes:
+		return _mat_volume_folha_oito_direcoes
 	return _mat_volume_folha if de_folha else _mat_volume
 
 
@@ -64,22 +71,24 @@ func setup(tex: Texture2D, p_altura: float) -> Actor:
 	return self
 
 
-## Usa uma folha de animação 4x4 no lugar da pose única.
-func setup_folha(tex: Texture2D, p_altura: float) -> Actor:
+## Usa uma folha 4×4 ou uma folha 6×8 com direções em ordem da frente para a direita.
+func setup_folha(tex: Texture2D, p_altura: float, oito_direcoes := false) -> Actor:
 	folha = true
+	_folha_oito_direcoes = oito_direcoes
 	setup(tex, p_altura)
-	sprite.hframes = 4
-	sprite.vframes = 4
-	sprite.material = material_volume(true)
-	sombra_proj.hframes = 4
-	sombra_proj.vframes = 4
-	sprite.frame = 0
+	sprite.hframes = 6 if oito_direcoes else 4
+	sprite.vframes = 8 if oito_direcoes else 4
+	sprite.material = material_volume(true, oito_direcoes)
+	sombra_proj.hframes = sprite.hframes
+	sombra_proj.vframes = sprite.vframes
+	sprite.frame = COLUNA_REPOUSO_8 if oito_direcoes else 0
+	sombra_proj.frame = sprite.frame
 	_aplicar_escala()
 	return self
 
 
 func _alt_quadro() -> float:
-	var h := sprite.texture.get_height() / (4.0 if folha else 1.0)
+	var h := sprite.texture.get_height() / float(sprite.vframes)
 	if largura_max < INF and not folha:
 		# se a arte for mais larga que o limite, reduz como se fosse mais alta
 		var w := float(sprite.texture.get_width())
@@ -95,8 +104,11 @@ func _aplicar_escala() -> void:
 	var s := altura * escala_prof / _alt_quadro()
 	var espelho := -1.0 if (not folha and olhando_esq != espelhar_base) else 1.0
 	sprite.scale = Vector2(s * espelho, s)
-	sprite.offset = Vector2(0, -_alt_quadro() / 2.0 + (6.0 if folha else 0.0))
-	var larg := sprite.texture.get_width() / (4.0 if folha else 1.0) * s * (0.55 if folha else 1.0)
+	var margem_pes := 6.0 if folha else 0.0
+	if _folha_oito_direcoes:
+		margem_pes = 17.0
+	sprite.offset = Vector2(0, -_alt_quadro() / 2.0 + margem_pes)
+	var larg := sprite.texture.get_width() / float(sprite.hframes) * s * (0.55 if folha else 1.0)
 	sombra.scale = Vector2(larg, larg)
 
 
@@ -112,18 +124,21 @@ func olhar(dx: float) -> void:
 		return
 	olhando_esq = dx < 0
 	if folha:
-		dir_linha = 2 if dx < 0 else 3
+		direcao(Vector2(dx, 0))
 	_aplicar_escala()
 
 
-## Vira para a direção do movimento (4 direções na folha; espelho na pose única).
+## Vira para a direção do movimento ou espelha a pose única.
 func direcao(v: Vector2) -> void:
 	if v.length() < 0.01:
 		return
 	if not folha:
 		olhar(v.x)
 		return
-	if absf(v.x) > absf(v.y) * 1.1:
+	if _folha_oito_direcoes:
+		var angulo := atan2(v.x, v.y)
+		dir_linha = posmod(roundi(angulo / (TAU / 8.0)), 8)
+	elif absf(v.x) > absf(v.y) * 1.1:
 		dir_linha = 3 if v.x > 0 else 2
 	else:
 		dir_linha = 0 if v.y > 0 else 1
@@ -165,13 +180,14 @@ func _process(dt: float) -> void:
 	if sprite == null:
 		return
 	if folha:
-		var col := 0
+		var col := COLUNA_REPOUSO_8 if _folha_oito_direcoes else 0
 		if andando:
 			_anim_t += dt * 9.0
-			col = CICLO[int(_anim_t) % 4]
+			var passo := int(_anim_t)
+			col = passo % sprite.hframes if _folha_oito_direcoes else CICLO[passo % CICLO.size()]
 		else:
 			_anim_t = 0.0
-		sprite.frame = dir_linha * 4 + col
+		sprite.frame = dir_linha * sprite.hframes + col
 		var yf := 0.0
 		if _pulo > 0.0:
 			_pulo = maxf(0.0, _pulo - dt * 2.5)

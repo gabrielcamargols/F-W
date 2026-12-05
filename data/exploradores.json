@@ -24,7 +24,8 @@
       "nome": "Não Pare!",
       "texto": "1 vez por rodada, antes de uma rolagem de batalha, você pode retirar seu Faun da batalha e substituí-lo por outro Faun da equipe que esteja apto a lutar. O Faun que recuou recupera 1 Vida."
     },
-    "folha": "res://assets/exploradores/gah_folha.png"
+    "folha": "res://assets/exploradores/gah_folha.png",
+    "folha_oito_direcoes": true
   },
   "jux": {
     "nome": "Jux",

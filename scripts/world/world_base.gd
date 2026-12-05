@@ -151,7 +151,9 @@ func escala_em(y: float) -> float:
 func criar_jogador(pos: Vector2) -> void:
 	var ex: Dictionary = Game.explorador()
 	if ex.get("folha", "") != "" and GameData.tex(ex["folha"]) != null:
-		jogador = Actor.new().setup_folha(GameData.tex(ex["folha"]), altura_jogador * 1.12)
+		jogador = Actor.new().setup_folha(
+			GameData.tex(ex["folha"]), altura_jogador * 1.12, ex.get("folha_oito_direcoes", false)
+		)
 	else:
 		jogador = Actor.new().setup(GameData.tex(ex["arte"]), altura_jogador)
 	jogador.position = pos
