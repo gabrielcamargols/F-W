@@ -27,7 +27,7 @@ func setup(p_w) -> void:
 	w = p_w
 	if Game.biomas_liberados.is_empty():
 		return
-	bid = Game.biomas_liberados[0]
+	bid = Game.bioma_campanha()
 	dados_chefe = GameData.cfg("demo", {}).get("chefes", {}).get(bid, {})
 	if dados_chefe.is_empty() or not w.g.centros.has(bid):
 		return

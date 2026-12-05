@@ -195,7 +195,7 @@ func _rodar() -> void:
 	print("=== AUTOTESTE explorador=%s inicial=%s bioma=%s selvagem=%s cenario=%s" % [ex, ini, bio, args.get("selvagem", "(sorteio)"), cen])
 	await esperar_cena("main_menu")
 	await foto("menu")
-	cena().get_node("VBoxContainer/NovaAventura").emit_signal("pressed") if cena().has_node("VBoxContainer/NovaAventura") else cena()._nova()
+	await cena()._nova()
 	await esperar_cena("explorer_select")
 	var idx: int = GameData.exploradores["ordem"].find(ex)
 	for i in idx:

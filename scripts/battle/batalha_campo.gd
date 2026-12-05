@@ -1161,9 +1161,9 @@ func _lancar_em_selvagem(item: String, derrotado: bool) -> Dictionary:
 	_encerrar()
 	if novo:
 		if derrotado or rota == "combate":
-			Game.missoes["captura_combate"] = true
+			Game.marcar_missao("captura_combate", Game.bioma_id)
 		if rota == "vinculo":
-			Game.missoes["amizade"] = true
+			Game.marcar_missao("amizade", Game.bioma_id)
 		w.aviso("A Faunpedia registrou %s como carta na sua Pasta (vínculo %d, Nv %d)." % [nome, int(Game.membro(id).get("vinculo", 0)), Game.nivel_de(id)])
 	else:
 		w.aviso("Você já tem um %s na equipe." % nome)

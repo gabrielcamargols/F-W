@@ -1,4 +1,7 @@
 {
+  "_nota_progressao": "Depois de vencer o chefe, libera o próximo bioma ao lado seguindo ordem_biomas (volta no sentido horário do mapa). PROVISÓRIO: confirmar a ordem com o Gah.",
+  "ordem_biomas": ["penhascos", "caldeira", "vale", "lagoa", "canion", "floresta"],
+  "autosalvar_segundos": 15,
  "progressao": {
   "_nota": "Níveis e XP. Faun inicial começa no nível 6. Selvagens: 1 a 8 no início; ao Faun inicial chegar no 10, 1 a 12; depois sobe a cada 'faixa_passo' níveis (topo = degrau + 2). XP para subir do nível L = xp_base × L^xp_expoente. Atributos × (1 + atributo_por_nivel × (nível − 6)).",
   "nivel_inicial": 6,

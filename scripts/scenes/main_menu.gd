@@ -28,7 +28,17 @@ func _ready() -> void:
 	v.position = Vector2(460, 392)
 	v.custom_minimum_size = Vector2(360, 0)
 	add_child(v)
-	var novo := UIKit.botao("Nova aventura", 30, Vector2(360, 66))
+	var cont: Button = null
+	if Game.tem_salvo():
+		v.position.y = 372
+		cont = UIKit.botao("Continuar", 30, Vector2(360, 66))
+		cont.name = "Continuar"
+		v.add_child(cont)
+		var res := UIKit.label(Game.resumo_salvo(), 16, Color.WHITE, true)
+		res.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(res)
+		cont.pressed.connect(func(): Game.continuar())
+	var novo := UIKit.botao("Nova aventura", 30 if cont == null else 24, Vector2(360, 66 if cont == null else 54))
 	novo.name = "NovaAventura"
 	v.add_child(novo)
 	var linha := HBoxContainer.new()
@@ -39,7 +49,7 @@ func _ready() -> void:
 	novo.pressed.connect(_nova)
 	sair.pressed.connect(func(): get_tree().quit())
 	sair.visible = not OS.has_feature("web")  # no navegador "sair" travaria a página
-	novo.grab_focus()
+	(cont if cont else novo).grab_focus()
 
 	var rod := UIKit.label("Joystick à esquerda para andar · botão à direita para interagir · toque para avançar as falas" if Game.toque() else "Setas/WASD mover · E interagir · Enter confirmar · Esc voltar · F Faunpedia", 15, UIKit.TEXTO_SUAVE, true)
 	rod.position = Vector2(0, 688)
@@ -49,5 +59,9 @@ func _ready() -> void:
 
 
 func _nova() -> void:
+	if Game.tem_salvo() and Game.autosalvar:  # (testes automáticos não perguntam)
+		var c := ConfirmBox.perguntar("Nova aventura", "Começar do zero? O jogo salvo será substituído quando você avançar na nova aventura.", null, "Começar", "Voltar", UIKit.COR_VERMELHO)
+		if not await c.respondeu:
+			return
 	Game.nova_aventura()
 	Game.ir("explorador")

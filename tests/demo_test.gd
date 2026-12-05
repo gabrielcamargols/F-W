@@ -1,7 +1,7 @@
 extends "res://tests/play_test.gd"
 ## Demo completa (fluxo do documento): laboratório → bioma → primeiro Faun → luta tutorial (esquiva + bônus
 ## de bioma) → captura pela rota do combate → amizade e captura pela rota do vínculo → puzzle do selo →
-## chefe com troca de Faun após a queda → tela final.
+## chefe com troca de Faun após a queda → libera o próximo bioma ao lado.
 ##   godot --path . -- --demo-teste explorador=gah inicial=piglek bioma=vale shots=/tmp/demo
 
 
@@ -12,7 +12,7 @@ func _rodar() -> void:
 	print("=== DEMO explorador=%s inicial=%s bioma=%s" % [ex, ini, bio])
 	await esperar_cena("main_menu")
 	await foto("menu")
-	cena().get_node("VBoxContainer/NovaAventura").emit_signal("pressed") if cena().has_node("VBoxContainer/NovaAventura") else cena()._nova()
+	await cena()._nova()
 	await esperar_cena("explorer_select")
 	var idx: int = GameData.exploradores["ordem"].find(ex)
 	for i in idx:
@@ -247,11 +247,14 @@ func _rodar() -> void:
 	await esperar(1.0)
 	ok(not Game.membro("chefe_" + bio).is_empty(), "chefe capturado com a Amarela vira carta na Pasta")
 	ok(Game.amarelas_obtidas == am0 + 1, "Amarela conta no teto da campanha")
-	await passar_dialogos(10.0)
-	await esperar_cena("end_screen", 15.0)
-	ok(Game.missoes.get("chefe", false), "chefe derrotado")
+	var antes_lib := Game.biomas_liberados.size()
+	await passar_dialogos(10.0, "15_chefe_vencido")
+	await esperar(3.5)
+	await passar_dialogos(5.0)
+	ok(Game.missoes_por_bioma.get(bio, {}).get("chefe", false), "chefe derrotado")
+	ok(Game.biomas_liberados.size() == antes_lib + 1, "o bioma ao lado foi liberado (%s)" % str(Game.biomas_liberados))
 	await esperar(1.0)
-	await foto("15_final")
+	await foto("15_proximo_bioma")
 	print("=== RESULTADO: %s (%d falhas)" % ["PASSOU" if falhas.is_empty() else "FALHOU", falhas.size()])
 	for f in falhas:
 		print("   - " + f)

@@ -101,7 +101,7 @@ func capturado(al: Dictionary, item: String) -> void:
 		await CartaCaptura.revelar(w, id, nome, novo, GameData.bioma(s["bioma"]).get("nome", ""))
 		w.selvagens.remover(s["a"])
 		if novo and rota == "vinculo":
-			Game.missoes["amizade"] = true
+			Game.marcar_missao("amizade", s["bioma"])
 		w.aviso("A Faunpedia registrou %s como carta na sua Pasta." % nome if novo else "Você já tem um %s na equipe." % nome)
 		w.atualizar_missoes()
 	else:

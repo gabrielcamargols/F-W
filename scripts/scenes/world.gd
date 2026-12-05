@@ -1126,7 +1126,7 @@ func _atualizar_objetivo() -> void:
 
 ## Missões básicas do bioma inicial (demo) e o caminho até o chefe.
 func _texto_missoes() -> String:
-	var bid: String = Game.biomas_liberados[0]
+	var bid: String = Game.bioma_campanha()
 	var nome: String = GameData.bioma(bid)["nome"]
 	if Game.zona_atual != bid and not Game.missoes.get("chefe", false):
 		return "Siga até %s (%s)" % [nome, _rumo(g.centros[bid])]
@@ -1148,15 +1148,37 @@ func atualizar_missoes() -> void:
 			var txt := Game.pagar_missao(m)
 			if txt != "":
 				aviso("Missão concluída: %s! Recompensa: %s." % [nomes[m], txt])
+				Game.salvar_agora()
 
 
 func vitoria_chefe() -> void:
+	_em_cena = true
 	await get_tree().create_timer(0.5).timeout
 	var loot := Game.receber(Game.regra("loot_chefe", {}))
 	if loot != "":
 		await DialogueBox.falar([{"quem": "narrador", "texto": "Loot do chefe: %s." % loot}]).terminou
-	await DialogueBox.falar([{"quem": "felps", "texto": "Incrível! Você venceu o chefe de %s. Isso prova que está preparado para o próximo bioma!" % GameData.bioma(Game.biomas_liberados[0])["nome"]}]).terminou
-	Game.ir("final")
+	var vencido := Game.bioma_campanha()
+	await DialogueBox.falar([{"quem": "felps", "texto": "Incrível! Você venceu o chefe de %s. Isso prova que está preparado para o próximo bioma!" % GameData.bioma(vencido)["nome"]}]).terminou
+	var prox := Game.avancar_bioma()
+	if prox == "":
+		Game.salvar()
+		Game.ir("final")
+		return
+	await DialogueBox.falar([{"quem": "narrador", "texto": "A névoa sobre %s se dissipou! O caminho fica %s." % [GameData.bioma(prox)["nome"], _rumo(g.centros[prox])]}]).terminou
+	_em_cena = false
+	Game.pos_mapa = jogador.position
+	Game.salvar()
+	Game.ir("mundo")  # recarrega o mapa: névoa, missões e chefe do novo bioma
+
+
+## Jogo salvo: só grava fora de luta, de captura e de cena roteirizada.
+func pode_salvar() -> bool:
+	return jogador != null and not _em_cena and not _encontrando and not (batalha != null and batalha.ativa) \
+		and not Game.bloqueado()
+
+
+func posicao_para_salvar() -> Vector2:
+	return jogador.position if jogador != null and not (batalha != null and batalha.ativa) else Vector2.INF
 
 
 func _add_decal_chao(n: Node) -> void:

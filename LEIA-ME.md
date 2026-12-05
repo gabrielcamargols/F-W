@@ -144,6 +144,19 @@ painel FileSystem) e use a aba **2D**. O jogo lê essa cena toda vez que abre (`
 Salve com **Ctrl+S** e rode o jogo (F5).
 Para recomeçar do mapa gerado: `godot --path . -- --congelar-mapa forcar` (apaga as edições).
 
+## Jogo salvo e próximos biomas
+
+- **Salvar:** o jogo grava sozinho no mapa a cada 15 s (`autosalvar_segundos`), ao concluir missões,
+  ao vencer um chefe, ao abrir o menu de pausa e ao fechar o jogo, trocar de app ou de aba.
+  Não grava no meio de luta ou de cena. No menu principal, **Continuar** volta ao mesmo ponto do mapa
+  com equipe, itens, moedas, Pasta, Faunpedia e missões (o resumo mostra explorador, bioma e equipe).
+  O arquivo fica em `user://salvo.txt` (no navegador, no armazenamento do próprio site).
+- **Próximo bioma:** vencer o chefe libera o bioma vizinho; os já liberados continuam abertos. O novo
+  bioma tem as mesmas missões (amizade, captura em combate, selo) e o chefe dele. A ordem é
+  `ordem_biomas` em `data/config.json` (provisório: volta no sentido horário do mapa —
+  Penhascos → Caldeira → Vale → Lagoa → Cânion → Floresta → Penhascos). Depois do último chefe vem a tela final.
+- Teste: `-- --salvar-teste shots=pasta`.
+
 ## Relevo 3D (Terrain3D)
 
 O chão do mundo é um relevo de verdade feito com o addon **Terrain3D** (`addons/terrain_3d`, v1.1.0):

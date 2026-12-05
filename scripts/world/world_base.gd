@@ -363,7 +363,8 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _menu_pausa() -> void:
-	var c := ConfirmBox.perguntar("Pausa", "Licença de %s · Parceiro: %s" % [Game.explorador().get("nome", ""), Game.nome_inicial() if Game.inicial_id != "" else "-"], null, "Continuar", "Menu principal", UIKit.COR_VERMELHO)
+	var salvo := Game.salvar() if has_method("pode_salvar") else false
+	var c := ConfirmBox.perguntar("Pausa", "Licença de %s · Parceiro: %s%s" % [Game.explorador().get("nome", ""), Game.nome_inicial() if Game.inicial_id != "" else "-", "\nJogo salvo." if salvo else ""], null, "Continuar", "Menu principal", UIKit.COR_VERMELHO)
 	var sim: bool = await c.respondeu
 	if not sim:
 		Game.ir("menu")

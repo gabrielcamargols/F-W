@@ -49,6 +49,17 @@ var missoes := {}               # amizade, captura_combate, selo, chefe -> bool
 var selo_ordem: Array = []      # pedestais ativados (puzzle)
 var lutas := 0                  # quantas lutas no mapa (a 1ª ensina)
 var formas_vistas := {}         # id -> [formas que o jogador já viu] (Faunpedia não revela ascensões futuras)
+var missoes_por_bioma := {}     # bioma já vencido -> missões concluídas nele
+# ---------- jogo salvo ----------
+const ARQ_SALVO := "user://salvo.txt"
+const CAMPOS_SALVOS := ["explorador_id", "inicial_id", "bioma_id", "equipe", "faunpedia", "registros",
+	"tutorial_bioma_visto", "pista_vista", "missao_concluida", "tentativas", "visitou_mapa", "destino",
+	"biomas_liberados", "itens", "moedas", "amarelas_obtidas", "equipamentos", "maleta_cargas", "baus_abertos",
+	"missoes_pagas", "pasta_ordem", "liberados", "missoes", "selo_ordem", "lutas", "formas_vistas",
+	"missoes_por_bioma", "pos_salva"]
+var pos_salva := Vector2.INF    # onde o explorador estava no mapa na última gravação
+var autosalvar := true          # testes desligam (não mexem no jogo salvo do jogador)
+var _t_salvar := 0.0
 
 var _modais := 0
 var _fechou_ms := 0
@@ -61,6 +72,9 @@ func _ready() -> void:
 	rng.randomize()
 	get_tree().root.theme = UIKit.tema()
 	HudFW.precarregar()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--") and a != "--toque":
+			autosalvar = false
 	print("Relevo 3D (Terrain3D): ", "ligado" if Relevo.disponivel() else "desligado")
 	_camada = CanvasLayer.new()
 	_camada.layer = 100
@@ -89,6 +103,8 @@ func _ready() -> void:
 		add_child(load("res://tools/relevo_importar.gd").new())
 	if "--relevo-teste" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/relevo_teste.gd").new())
+	if "--salvar-teste" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/salvar_teste.gd").new())
 	if "--gah-dirs" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/gah_dirs.gd").new())
 	if "--toque-teste" in OS.get_cmdline_user_args():
@@ -142,6 +158,8 @@ func nova_aventura() -> void:
 	selo_ordem = []
 	lutas = 0
 	formas_vistas = {}
+	missoes_por_bioma = {}
+	pos_salva = Vector2.INF
 
 
 func explorador() -> Dictionary:
@@ -229,6 +247,46 @@ func modo_exploracao() -> bool:
 ## Bioma liberado para o jogador? A cidade e o mar nunca bloqueiam.
 func liberado(bid: String) -> bool:
 	return bid == "cidade" or bid == "mar" or biomas_liberados.is_empty() or bid in biomas_liberados
+
+
+# ---------- progressão de biomas ----------
+## Bioma da campanha atual: o último liberado (missões, selo e chefe são dele).
+func bioma_campanha() -> String:
+	return String(biomas_liberados[-1]) if not biomas_liberados.is_empty() else ""
+
+
+## Próximo bioma "ao lado" do atual, seguindo a volta do mapa (data/config.json → ordem_biomas).
+func proximo_bioma() -> String:
+	var ordem: Array = GameData.cfg("ordem_biomas", ["penhascos", "caldeira", "vale", "lagoa", "canion", "floresta"])
+	var i := ordem.find(bioma_campanha())
+	if i < 0:
+		return ""
+	for k in range(1, ordem.size()):
+		var b: String = ordem[(i + k) % ordem.size()]
+		if not b in biomas_liberados:
+			return b
+	return ""
+
+
+## Depois do chefe: guarda as missões do bioma vencido e libera o próximo. Devolve o bioma liberado ("" = acabou).
+func avancar_bioma() -> String:
+	var atual := bioma_campanha()
+	if atual != "":
+		missoes_por_bioma[atual] = missoes.duplicate()
+	var prox := proximo_bioma()
+	if prox == "":
+		return ""
+	biomas_liberados.append(prox)
+	missoes = {}
+	selo_ordem = []
+	destino = prox
+	return prox
+
+
+## Missão só conta se aconteceu no bioma da campanha atual.
+func marcar_missao(m: String, bioma: String) -> void:
+	if bioma == "" or bioma == bioma_campanha():
+		missoes[m] = true
 
 
 func mundo_aberto() -> bool:
@@ -343,6 +401,101 @@ func fechar_modal() -> void:
 ## True logo após fechar uma fala/painel: evita que o mesmo E dispare outra ação.
 func recem_fechado() -> bool:
 	return Time.get_ticks_msec() - _fechou_ms < 350
+
+
+# ---------- jogo salvo ----------
+func tem_salvo() -> bool:
+	return FileAccess.file_exists(ARQ_SALVO)
+
+
+func salvar() -> bool:
+	if inicial_id == "" or explorador_id == "":
+		return false
+	var cena := get_tree().current_scene
+	if cena and cena.has_method("posicao_para_salvar"):
+		var p: Vector2 = cena.posicao_para_salvar()
+		if p != Vector2.INF:
+			pos_salva = p
+	var d := {"versao": 1, "quando": Time.get_datetime_string_from_system(false, true)}
+	for c in CAMPOS_SALVOS:
+		var v = get(c)
+		d[c] = v.duplicate(true) if v is Array or v is Dictionary else v
+	var f := FileAccess.open(ARQ_SALVO, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(var_to_str(d))
+	f.close()
+	_t_salvar = 0.0
+	return true
+
+
+func ler_salvo() -> Dictionary:
+	if not tem_salvo():
+		return {}
+	var v = str_to_var(FileAccess.get_file_as_string(ARQ_SALVO))
+	return v if v is Dictionary else {}
+
+
+## Resumo para o menu: "Gah · Floresta Primordial · equipe 3 · 05/12 15:40".
+func resumo_salvo() -> String:
+	var d := ler_salvo()
+	if d.is_empty():
+		return ""
+	var partes := [String(GameData.exploradores.get(d.get("explorador_id", ""), {}).get("nome", ""))]
+	var bl: Array = d.get("biomas_liberados", [])
+	if not bl.is_empty():
+		partes.append(String(GameData.bioma(bl[-1]).get("nome", "")))
+	partes.append("equipe %d" % (d.get("equipe", []) as Array).size())
+	var q: String = d.get("quando", "")
+	if q.length() >= 16:
+		partes.append("%s/%s %s" % [q.substr(8, 2), q.substr(5, 2), q.substr(11, 5)])
+	return " · ".join(partes.filter(func(x): return x != ""))
+
+
+## Carrega o jogo salvo e volta para o mapa onde o explorador estava.
+func continuar() -> bool:
+	var d := ler_salvo()
+	if d.is_empty():
+		return false
+	nova_aventura()
+	for c in CAMPOS_SALVOS:
+		if d.has(c):
+			var atual = get(c)
+			var v = d[c]
+			if atual is Dictionary and v is Dictionary or atual is Array and v is Array or typeof(atual) == typeof(v):
+				set(c, v)
+	pos_mapa = pos_salva
+	visitou_mapa = true
+	tutorial_bioma_visto = true
+	equipe_mudou.emit()
+	ir(cena_bioma())
+	return true
+
+
+func _process(dt: float) -> void:
+	if not autosalvar:
+		return
+	_t_salvar += dt
+	if _t_salvar >= float(GameData.cfg("autosalvar_segundos", 15.0)):
+		_t_salvar = 0.0
+		var cena := get_tree().current_scene
+		if cena and cena.has_method("pode_salvar") and cena.pode_salvar():
+			salvar()
+
+
+func _notification(what: int) -> void:
+	# fechar a janela, trocar de app no celular ou de aba no navegador: grava na hora
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		salvar_agora()
+
+
+## Grava se a cena atual permitir (fora de luta e de cena roteirizada).
+func salvar_agora() -> void:
+	if not autosalvar:
+		return
+	var cena := get_tree().current_scene if is_inside_tree() else null
+	if cena and cena.has_method("pode_salvar") and cena.pode_salvar():
+		salvar()
 
 
 func bloqueado() -> bool:
@@ -462,12 +615,13 @@ func nome_item(item: String) -> String:
 
 ## Recompensa de missão (uma vez por missão).
 func pagar_missao(m: String) -> String:
-	if missoes_pagas.has(m):
+	var chave := "%s:%s" % [bioma_campanha(), m]  # cada bioma paga as suas missões
+	if missoes_pagas.has(chave):
 		return ""
 	var tab: Dictionary = regra("recompensa_missao", {})
 	if not tab.has(m):
 		return ""
-	missoes_pagas.append(m)
+	missoes_pagas.append(chave)
 	return receber(tab[m])
 
 
