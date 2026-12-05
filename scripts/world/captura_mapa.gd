@@ -70,7 +70,10 @@ func lancar(item_forcado := "", alvo_forcado: Dictionary = {}) -> void:
 	if item == "" or Game.qtd(item) <= 0 or not is_instance_valid(al["a"]):
 		_ocupado = false
 		return
-	w.jogador.olhar(al["a"].position.x - w.jogador.position.x)
+	await w.animar_lancamento(al["a"].position)
+	if not is_instance_valid(al["a"]):
+		_ocupado = false
+		return
 	var de: Vector2 = w.projetar.call(w.jogador.position, 1.2) if w.projetar.is_valid() else Vector2(640, 400)
 	var ate: Vector2 = w.projetar.call(al["a"].position, 0.8) if w.projetar.is_valid() else Vector2(640, 300)
 	var lc := LancarCarta.voar(w, de, ate, item)

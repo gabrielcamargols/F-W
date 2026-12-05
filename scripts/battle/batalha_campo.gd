@@ -1006,6 +1006,9 @@ func _terminar(venceu: bool) -> void:
 	_mensagem("Vitória!" if venceu else "%s precisa descansar." % aliado.f.nome, UIKit.DOURADO if venceu else Color("ff8d8d"), 40)
 	await get_tree().create_timer(1.0).timeout
 	var res := Game.resultado_batalha(venceu, aliado_id, selvagem.f.nivel)
+	if venceu and w.jogador:
+		w.jogador.direcao(Vector2(0, 1))
+		w.jogador.tocar("vitoria")
 	if venceu:
 		var mv: Dictionary = Game.regra("moedas_vitoria", {"base": 8, "por_nivel": 2})
 		var ganho := int(mv.get("base", 8)) + int(mv.get("por_nivel", 2)) * selvagem.f.nivel
@@ -1136,6 +1139,7 @@ func _menu_carta(derrotado: bool) -> void:
 
 ## Voo da carta e resultado. Sucesso: a Faunpedia transforma o Faun em carta e a luta acaba.
 func _lancar_em_selvagem(item: String, derrotado: bool) -> Dictionary:
+	await w.animar_lancamento(selvagem.a.position)
 	var de: Vector2 = w.projetar.call(w.jogador.position, 1.2) if w.projetar.is_valid() else Vector2(400, 400)
 	var ate: Vector2 = w.projetar.call(selvagem.a.position, 0.8) if w.projetar.is_valid() else Vector2(800, 300)
 	var lc := LancarCarta.voar(self, de, ate, item)

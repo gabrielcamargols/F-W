@@ -25,7 +25,39 @@
       "texto": "1 vez por rodada, antes de uma rolagem de batalha, você pode retirar seu Faun da batalha e substituí-lo por outro Faun da equipe que esteja apto a lutar. O Faun que recuou recupera 1 Vida."
     },
     "folha": "res://assets/exploradores/gah_folha.png",
-    "folha_oito_direcoes": true
+    "folha_oito_direcoes": true,
+    "anims": {
+      "parado": {
+        "folha": "res://assets/exploradores/gah_idle_chiclete.png",
+        "grade": [
+          6,
+          6
+        ],
+        "fps": 10,
+        "por_dir": false,
+        "_fonte": "Gah_Idle_Chiclete.png (Drive): de frente, bola de chiclete"
+      },
+      "lancar_carta": {
+        "folha": "res://assets/exploradores/gah_lancar_carta.png",
+        "grade": [
+          5,
+          8
+        ],
+        "fps": 12,
+        "por_dir": true,
+        "_fonte": "Gah_Lancamento_Carta_8_Direcoes.png (Drive)"
+      },
+      "vitoria": {
+        "folha": "res://assets/exploradores/gah_vitoria.png",
+        "grade": [
+          4,
+          2
+        ],
+        "fps": 8,
+        "por_dir": false,
+        "_fonte": "Gah_Comemoracao_Vitoria.png (Drive)"
+      }
+    }
   },
   "jux": {
     "nome": "Jux",

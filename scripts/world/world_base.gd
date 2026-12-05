@@ -209,6 +209,12 @@ func criar_jogador(pos: Vector2) -> void:
 		jogador = Actor.new().setup(GameData.tex(ex["arte"]), altura_jogador)
 	jogador.position = pos
 	jogador.name = "Jogador"
+	# animações extras do explorador (chiclete parado, lançar carta, vitória)
+	var an: Dictionary = ex.get("anims", {})
+	for nome in an:
+		var dd: Dictionary = an[nome]
+		var gg: Array = dd.get("grade", [4, 4])
+		jogador.adicionar_anim(nome, GameData.tex(dd["folha"]), int(gg[0]), int(gg[1]), float(dd.get("fps", 10)), bool(dd.get("por_dir", false)))
 	if ResourceLoader.exists("res://assets/modelos3d/%s.glb" % Game.explorador_id):
 		jogador.set_meta("modelo3d", Game.explorador_id)
 	mundo.add_child(jogador)
@@ -453,3 +459,12 @@ func usar_item(item: String) -> void:
 		itens_mapa.usar(item)
 	else:
 		aviso("Use isso no mapa aberto.")
+
+
+## Gah lança a Cartinha: vira para o alvo, toca a animação e espera o quadro em que a carta sai.
+func animar_lancamento(alvo: Vector2) -> void:
+	if jogador == null:
+		return
+	jogador.direcao(alvo - jogador.position)
+	if jogador.tocar("lancar_carta"):
+		await get_tree().create_timer(0.2).timeout

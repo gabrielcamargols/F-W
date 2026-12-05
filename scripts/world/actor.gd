@@ -23,6 +23,14 @@ var _anim_t := 0.0
 const CICLO := [1, 2, 3, 2]
 const COLUNA_REPOUSO_8 := 2
 
+## Animações extras da folha (mesmo tamanho de quadro): parado especial, lançar carta, vitória...
+## nome -> {tex, cols, rows, fps, por_dir}. por_dir = uma linha por direção (ordem S, SE, L, NE, N, NO, O, SO).
+var extras := {}
+var _extra := {}           # tocando agora: {nome, t}
+var _parado_t := 0.0
+var _parado_prox := 6.0    # segundos parado até a animação "parado" (se houver)
+signal anim_extra_fim(nome: String)
+
 
 static var _mat_volume: ShaderMaterial
 static var _mat_volume_folha: ShaderMaterial
@@ -175,19 +183,97 @@ func pular() -> void:
 	_pulo = 1.0
 
 
+func adicionar_anim(nome: String, tex: Texture2D, cols: int, rows: int, fps := 10.0, por_dir := false) -> void:
+	if tex != null:
+		extras[nome] = {"tex": tex, "cols": cols, "rows": rows, "fps": fps, "por_dir": por_dir}
+
+
+func tocando() -> String:
+	return String(_extra.get("nome", ""))
+
+
+## Toca uma animação extra uma vez (se existir). Devolve true se começou.
+func tocar(nome: String) -> bool:
+	if not folha or not extras.has(nome):
+		return false
+	_extra = {"nome": nome, "t": 0.0}
+	return true
+
+
+func _parar_extra() -> void:
+	var nome := tocando()
+	_extra = {}
+	sprite.texture = _tex_base
+	sprite.hframes = _grade_base.x
+	sprite.vframes = _grade_base.y
+	sombra_proj.texture = _tex_base
+	sombra_proj.hframes = _grade_base.x
+	sombra_proj.vframes = _grade_base.y
+	if nome != "":
+		anim_extra_fim.emit(nome)
+
+
+var _tex_base: Texture2D
+var _grade_base := Vector2i(4, 4)
+
+
+## Quadro atual da animação extra; false quando acabou.
+func _quadro_extra(dt: float) -> bool:
+	var e: Dictionary = extras[_extra["nome"]]
+	_extra["t"] += dt * float(e["fps"])
+	var n: int = int(e["cols"]) * (1 if e["por_dir"] else int(e["rows"]))
+	var i := int(_extra["t"])
+	if i >= n:
+		return false
+	if sprite.texture != e["tex"]:
+		sprite.texture = e["tex"]
+		sprite.hframes = e["cols"]
+		sprite.vframes = e["rows"]
+		sombra_proj.texture = e["tex"]
+		sombra_proj.hframes = e["cols"]
+		sombra_proj.vframes = e["rows"]
+	var linha := clampi(dir_linha, 0, int(e["rows"]) - 1) if e["por_dir"] else 0
+	sprite.frame = linha * int(e["cols"]) + i
+	return true
+
+
 func _process(dt: float) -> void:
 	_t += dt
 	if sprite == null:
 		return
 	if folha:
+		if _tex_base == null:
+			_tex_base = sprite.texture
+			_grade_base = Vector2i(sprite.hframes, sprite.vframes)
 		var col := COLUNA_REPOUSO_8 if _folha_oito_direcoes else 0
-		if andando:
+		# animações extras: andar interrompe; parado há um tempo toca "parado" (de frente)
+		if not _extra.is_empty() and andando and tocando() == "parado":
+			_parar_extra()
+		if andando or not _extra.is_empty():
+			_parado_t = 0.0
+		else:
+			_parado_t += dt
+			if extras.has("parado") and _parado_t > _parado_prox:
+				_parado_t = 0.0
+				_parado_prox = randf_range(7.0, 12.0)
+				dir_linha = 0
+				tocar("parado")
+		var em_extra := false
+		if not _extra.is_empty():
+			em_extra = _quadro_extra(dt)
+			if not em_extra:
+				_parar_extra()
+		if em_extra:
+			pass
+		elif andando:
 			_anim_t += dt * 9.0
-			var passo := int(_anim_t)
-			col = passo % sprite.hframes if _folha_oito_direcoes else CICLO[passo % CICLO.size()]
 		else:
 			_anim_t = 0.0
-		sprite.frame = dir_linha * sprite.hframes + col
+		if not em_extra:
+			if andando:
+				var passo := int(_anim_t)
+				col = passo % sprite.hframes if _folha_oito_direcoes else CICLO[passo % CICLO.size()]
+			sprite.frame = dir_linha * sprite.hframes + col
 		var yf := 0.0
 		if _pulo > 0.0:
 			_pulo = maxf(0.0, _pulo - dt * 2.5)
