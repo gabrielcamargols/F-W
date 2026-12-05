@@ -144,6 +144,17 @@ painel FileSystem) e use a aba **2D**. O jogo lê essa cena toda vez que abre (`
 Salve com **Ctrl+S** e rode o jogo (F5).
 Para recomeçar do mapa gerado: `godot --path . -- --congelar-mapa forcar` (apaga as edições).
 
+## Lutas contra chefes
+
+O puzzle do selo está desligado (`demo.selo.ativo`): depois das missões de amizade e captura,
+basta ir até o chefe e desafiá-lo. Tudo fica em `data/config.json` → `demo.chefe` (valores PROVISÓRIOS):
+- Mais forte: 3 níveis acima do seu Faun mais alto, vida ×4, +2 Ataque, +1 Defesa e quase não é empurrado.
+- **Fúria em fases:** abaixo de 66% da vida fica mais rápido, avisa menos e volta com o especial pronto;
+  abaixo de 33% ainda emenda golpes em sequência. A cada fase solta uma **onda de choque**: um círculo
+  vermelho enche no chão e estoura — saia dele ou esquive na hora certa.
+- **Vale o esforço:** XP ×3 para toda a equipe, +150 moedas de bônus, o loot do chefe (Cartinha Amarela,
+  Azuis, fragmento) e o próximo bioma liberado.
+
 ## Sprites dos Fauns (Drive · Sprite Sheet → Fauns)
 
 Os Fauns com folha de sprites andam nas 8 direções e animam golpes e reações; os outros continuam com

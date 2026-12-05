@@ -12,7 +12,7 @@ from scipy import ndimage as nd
 P = dict(
     base=1.0, cidade=1.4,
     floresta=(1.1, 1.3), vale=(0.5, 0.5), lagoa=(0.6, 0.6),
-    penhasco_base=1.4, penhasco_amp=5.6, penhasco_degrau=1.5,
+    penhasco_base=1.3, penhasco_amp=4.2, penhasco_degrau=1.2,
     vulcao_alt=8.5, vulcao_raio=24, cratera=5,
     canion_degrau=2.4,
     crista=3.0, crista_largura=3.2, crista_cidade=2.0,

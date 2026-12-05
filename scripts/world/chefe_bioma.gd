@@ -21,6 +21,7 @@ var placa_pos := Vector2.ZERO
 var _decal: Node2D
 var _rotulos: Array = []
 var _t := 0.0
+var selo_ativo := false     # puzzle do selo (desligado por enquanto: demo.selo.ativo)
 
 
 func setup(p_w) -> void:
@@ -42,7 +43,12 @@ func setup(p_w) -> void:
 		if w._bid(t.x, t.y) == bid and _area_livre(q):
 			pos_chefe = q
 			break
-	barreira = not Game.missoes.get("selo", false)
+	selo_ativo = bool(GameData.cfg("demo", {}).get("selo", {}).get("ativo", false))
+	barreira = selo_ativo and not Game.missoes.get("selo", false)
+	if not selo_ativo:
+		placa_pos = Vector2.INF
+		_criar_chefe()
+		return
 	# pedestais em volta
 	var simbolos: Array = GameData.cfg("demo", {}).get("selo", {}).get("simbolos", ["☾", "☀", "★"])
 	var embaralhado := [simbolos[1], simbolos[2], simbolos[0]]  # fora de ordem no mapa
@@ -63,7 +69,10 @@ func setup(p_w) -> void:
 	pl.position = placa_pos
 	w.mundo.add_child(pl)
 	pl.definir_prof(w.escala_em(placa_pos.y))
-	# o chefe
+	_criar_chefe()
+
+
+func _criar_chefe() -> void:
 	if not Game.missoes.get("chefe", false):
 		var alt: float = GameData.altura_faun(dados_chefe["base"], w.altura_parceiro, "Adulto") * 1.6
 		chefe_ator = FaunSprites.ator(String(dados_chefe.get("sprites", "")), "chefe", alt)
@@ -159,7 +168,7 @@ func interativo() -> Dictionary:
 		if pj.distance_to(pd["pos"]) < 110.0 and barreira:
 			return {"id": "pedestal_%d" % i, "pos": pd["pos"], "raio": 9999.0,
 				"rotulo": "Tocar o pedestal %s" % pd["simbolo"], "acao": _tocar.bind(i)}
-	if pj.distance_to(placa_pos) < 100.0:
+	if placa_pos != Vector2.INF and pj.distance_to(placa_pos) < 100.0:
 		return {"id": "placa_selo", "pos": placa_pos, "raio": 9999.0, "rotulo": "Ler a placa", "acao": _ler_placa}
 	if chefe_ator and is_instance_valid(chefe_ator) and not barreira and pj.distance_to(pos_chefe) < 260.0:
 		return {"id": "chefe", "pos": pos_chefe, "raio": 9999.0, "rotulo": "Desafiar %s" % dados_chefe["nome"], "acao": _desafiar}
@@ -233,6 +242,9 @@ func alvo_de_carta() -> bool:
 
 
 func _desafiar() -> void:
+	if not selo_ativo and not (Game.missoes.get("amizade", false) and Game.missoes.get("captura_combate", false)):
+		DialogueBox.falar([{"quem": "narrador", "texto": "%s ainda não leva você a sério. Termine as missões do bioma primeiro: recrutar um Faun pela amizade e capturar um pelo combate." % dados_chefe["nome"]}])
+		return
 	var lv := nivel_chefe()
 	var d := {"id": id_chefe(), "nivel": lv, "bioma": bid, "chefe": true, "nome_chefe": dados_chefe["nome"],
 		"pers": "hostil", "vinculo": 0.0}

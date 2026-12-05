@@ -1134,8 +1134,8 @@ func _texto_missoes() -> String:
 	var linhas := ["Missões · %s" % nome,
 		("✓ " if m.get("amizade", false) else "• ") + "Crie vínculo e recrute um Faun com a carta",
 		("✓ " if m.get("captura_combate", false) else "• ") + "Vença um Faun e capture-o com a carta",
-		("✓ " if m.get("selo", false) else "• ") + "Desperte o selo do chefe (%s)" % _rumo(Vector2i(chefe.pos_chefe / T)) if chefe else "",
-		("✓ " if m.get("chefe", false) else "• ") + "Derrote o chefe do bioma"]
+		("✓ " if m.get("selo", false) else "• ") + "Desperte o selo do chefe (%s)" % _rumo(Vector2i(chefe.pos_chefe / T)) if chefe and chefe.selo_ativo else "",
+		("✓ " if m.get("chefe", false) else "• ") + "Derrote o chefe do bioma" + (" (%s)" % _rumo(Vector2i(chefe.pos_chefe / T)) if chefe and not chefe.selo_ativo and chefe.pos_chefe != Vector2.ZERO else "")]
 	return "\n".join(linhas.filter(func(l): return l != ""))
 
 
@@ -1155,8 +1155,11 @@ func vitoria_chefe() -> void:
 	_em_cena = true
 	await get_tree().create_timer(0.5).timeout
 	var loot := Game.receber(Game.regra("loot_chefe", {}))
-	if loot != "":
-		await DialogueBox.falar([{"quem": "narrador", "texto": "Loot do chefe: %s." % loot}]).terminou
+	var rc: Dictionary = GameData.cfg("demo", {}).get("chefe", {}).get("recompensa", {})
+	var extra := "XP ×%s%s" % [str(rc.get("xp_mult", 1)), " para toda a equipe" if rc.get("xp_equipe_toda", false) else ""]
+	if int(rc.get("moedas", 0)) > 0:
+		extra += " · +%d moedas de bônus" % int(rc["moedas"])
+	await DialogueBox.falar([{"quem": "narrador", "texto": "Recompensa do chefe: %s%s." % [loot + " · " if loot != "" else "", extra]}]).terminou
 	var vencido := Game.bioma_campanha()
 	await DialogueBox.falar([{"quem": "felps", "texto": "Incrível! Você venceu o chefe de %s. Isso prova que está preparado para o próximo bioma!" % GameData.bioma(vencido)["nome"]}]).terminou
 	var prox := Game.avancar_bioma()

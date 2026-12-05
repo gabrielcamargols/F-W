@@ -273,9 +273,19 @@
    }
   },
   "chefe": {
-   "niveis_acima": 2,
-   "mult_vida": 3.0
-  },
+    "_nota": "Luta de chefe (PROVISÓRIO, ajuste à vontade). Fases: ao cair abaixo de 'vida' (fração), o chefe se enfurece: 'ritmo' multiplica o tempo entre golpes, 'aviso' o tempo da marca vermelha, 'vel' a velocidade; 'combo' = emenda golpes. Ao mudar de fase solta uma onda (raio em px, dano direto, aviso em s). 'firmeza' = quanto do empurrão ele sofre. Recompensa: XP × xp_mult para toda a equipe, moedas extras.",
+    "niveis_acima": 3,
+    "mult_vida": 4.0,
+    "bonus_ataque": 2,
+    "bonus_defesa": 1,
+    "firmeza": 0.3,
+    "fases": [
+     {"vida": 0.66, "ritmo": 0.75, "aviso": 0.85, "vel": 1.2, "combo": false},
+     {"vida": 0.33, "ritmo": 0.55, "aviso": 0.72, "vel": 1.35, "combo": true}
+    ],
+    "onda_fase": {"raio": 260, "dano": 3, "aviso_s": 1.1},
+    "recompensa": {"xp_mult": 3.0, "xp_equipe_toda": true, "moedas": 150}
+   },
   "chefes": {
    "floresta": {
     "base": "viridonte",

@@ -72,6 +72,12 @@ func _rodar() -> void:
 		if feitos.size() == 1:
 			await foto("passagem_" + WorldGen.BIOMAS[para_b])
 
+	# 2b) câmera normal no alto dos Penhascos: o explorador continua no meio da tela
+	await _ir(w, _mais_alto(g, rel, WorldGen.BIOMAS.find("penhascos")))
+	await esperar(1.0)
+	var tela: Vector2 = w.projetar.call(w.jogador.position, 0.0) if w.projetar.is_valid() else Vector2(640, 360)
+	ok(tela.y > 150 and tela.y < 600 and tela.x > 300 and tela.x < 980, "no alto dos Penhascos o explorador aparece no meio da tela (%s)" % str(tela.round()))
+	await foto("penhascos_alto_camera_normal")
 	# 3) fotos com a câmera mais afastada
 	GameData.config["camera_relevo_recuo"] = 1.9
 	var n := 0

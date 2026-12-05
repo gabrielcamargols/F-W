@@ -174,31 +174,9 @@ func _rodar() -> void:
 	# ---- vínculo aumenta o XP: compara duas vitórias iguais
 	var _xa := Progressao.xp_vitoria(int(mv["nivel"]), int(mv["nivel"]))
 	ok(Progressao.bonus_xp_vinculo(100.0) > Progressao.bonus_xp_vinculo(20.0), "vínculo maior = mais XP (+%d%% vs +%d%%)" % [int(Progressao.bonus_xp_vinculo(100.0) * 100), int(Progressao.bonus_xp_vinculo(20.0) * 100)])
-	# ---- 3) puzzle do selo
-	w.selvagens.set_process(false)
-	for sv in w.selvagens.lista:
-		sv["a"].queue_free()
-	w.selvagens.lista.clear()
+	# ---- 3) sem puzzle (desligado): o chefe espera direto, sem barreira
 	var ch = w.chefe
-	ok(ch != null and ch.barreira, "chefe atrás do selo")
-	ok(not w.livre(ch.pos_chefe + Vector2(40, 0)), "barreira bloqueia a passagem")
-	w.jogador.position = ch.placa_pos + Vector2(0, 60)
-	await esperar(0.6)
-	await tecla("interagir")
-	await esperar(0.6)
-	await foto("10_placa_enigma")
-	await passar_dialogos(8.0)
-	var ordem: Array = GameData.cfg("demo", {})["selo"]["simbolos"]
-	var por_simb := {}
-	for i in ch.pedestais.size():
-		por_simb[ch.pedestais[i]["simbolo"]] = i
-	# primeiro erra a ordem (começa pela estrela)
-	await _tocar_pedestal(w, ch, por_simb[ordem[2]])
-	ok(Game.selo_ordem.is_empty(), "ordem errada reinicia o selo")
-	for sym in ordem:
-		await _tocar_pedestal(w, ch, por_simb[sym])
-	await foto("11_selo_aberto")
-	ok(not ch.barreira and Game.missoes.get("selo", false), "selo aberto")
+	ok(ch != null and not ch.barreira and ch.pedestais.is_empty(), "chefe sem selo nem pedestais")
 	# ---- 4) chefe com troca (tira os selvagens de perto para o teste não ser interrompido)
 	w.selvagens.set_process(false)
 	for sv in w.selvagens.lista:
@@ -216,6 +194,14 @@ func _rodar() -> void:
 	ok(w.batalha != null and w.batalha.chefe, "luta contra o chefe começou")
 	await foto("12_chefe_inicio")
 	var bt = w.batalha
+	ok(bt.selvagem.f.vida_max >= 20, "chefe com vida reforçada (%d)" % bt.selvagem.f.vida_max)
+	# fúria: abaixo de 66% da vida entra na fase 2 e solta a onda de choque
+	bt.selvagem.f.vida = int(bt.selvagem.f.vida_max * 0.6)
+	await esperar(0.3)
+	ok(bt.fase == 1 and not bt._onda.is_empty(), "chefe se enfurece (fase 2) e prepara a onda")
+	await foto("12b_chefe_furia")
+	await esperar(1.6)
+	ok(bt._onda.is_empty(), "onda de choque estourou")
 	# o primeiro Faun cai (para testar a troca)
 	bt._dano(bt.aliado, 999)
 	bt._checar_fim()

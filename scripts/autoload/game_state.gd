@@ -203,7 +203,8 @@ func forma_de(id: String) -> String:
 
 ## Depois de cada batalha: vínculo de quem lutou e, na vitória, XP (2% para o resto da equipe).
 ## Devolve o que mudou para a cena mostrar.
-func resultado_batalha(venceu: bool, lutador: String, nivel_selvagem: int) -> Dictionary:
+## mult = multiplicador de XP (chefe); equipe_toda = todos ganham o XP cheio (chefe).
+func resultado_batalha(venceu: bool, lutador: String, nivel_selvagem: int, mult := 1.0, equipe_toda := false) -> Dictionary:
 	var r := {"xp": 0, "nivel_antes": nivel_de(lutador), "nivel": nivel_de(lutador), "forma_antes": forma_de(lutador), "forma": forma_de(lutador), "vinculo": 0.0}
 	var m := membro(lutador)
 	if m.is_empty():
@@ -216,13 +217,13 @@ func resultado_batalha(venceu: bool, lutador: String, nivel_selvagem: int) -> Di
 	if venceu:
 		var xp_base := Progressao.xp_vitoria(int(m["nivel"]), nivel_selvagem)
 		var bonus := Progressao.bonus_xp_vinculo(float(m["vinculo"]))
-		var xp := xp_base * (1.0 + bonus)
+		var xp := xp_base * (1.0 + bonus) * mult
 		r["xp"] = xp
 		r["xp_base"] = xp_base
 		r["bonus_vinculo"] = bonus
 		r["vinculo_total"] = float(m["vinculo"])
 		for e in equipe:
-			_ganhar_xp(e, xp if e == m else xp * float(Progressao.cfg("xp_equipe")))
+			_ganhar_xp(e, xp if (e == m or equipe_toda) else xp * float(Progressao.cfg("xp_equipe")))
 	r["nivel"] = nivel_de(lutador)
 	r["forma"] = forma_de(lutador)
 	for e in equipe:

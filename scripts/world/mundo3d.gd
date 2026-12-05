@@ -137,7 +137,8 @@ func _foco() -> Vector3:
 	var p: Vector2 = w.jogador.position
 	if w.foco_camera != Vector2.INF:
 		p = w.foco_camera
-	return p3(p, 0.0)
+	# com relevo, a câmera acompanha a altura do chão (morros e montanhas)
+	return p3(p, _altura_px(p) if terreno else 0.0)
 
 
 func _posicionar_camera(peso: float) -> void:
@@ -145,6 +146,11 @@ func _posicionar_camera(peso: float) -> void:
 	var alvo := _alvo_cam + Vector3(0, 0.9, 0)
 	# com relevo a câmera recua um pouco para dar leitura de morros e vales
 	var t := alvo + Vector3(0, 9.4, 10.2) * (float(GameData.cfg("camera_relevo_recuo", 1.3)) if terreno else 1.0)
+	if terreno:
+		# nunca fica dentro de um morro atrás do jogador
+		var chao: float = terreno.altura(Vector2(t.x, t.z) * T) + 2.5
+		if t.y < chao:
+			t.y = chao
 	if tremor > 0.0:
 		t += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * tremor * 0.12
 	cam.transform = Transform3D(Basis.looking_at(alvo - t, Vector3.UP), t)

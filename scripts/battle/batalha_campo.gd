@@ -41,6 +41,14 @@ var _tut_pausa := false
 var aliado_id := ""       # Faun que está lutando agora
 var caidos: Array = []    # ids da equipe que já caíram (chefe)
 var _atores_extra: Array = []
+# chefe: fases de fúria (config demo.chefe)
+var cfg_chefe: Dictionary = {}
+var fase := 0                 # 0 = normal; 1, 2... = fases de fúria
+var _ritmo := 1.0             # × tempo entre golpes do chefe
+var _aviso_mult := 1.0        # × tempo da marca vermelha
+var _vel_mult := 1.0
+var _combo := false
+var _onda: Dictionary = {}    # onda de choque da mudança de fase: {t, raio, pos}
 
 
 class Comb:
@@ -109,9 +117,12 @@ func iniciar(p_w, ator_selvagem: Actor, dados: Dictionary) -> void:
 	selvagem = _comb(dados["id"], "boss" if chefe else "selvagem", ator_selvagem, bioma, int(dados["nivel"]))
 	selvagem.lado = "selvagem"
 	if chefe:
-		var mv := float(GameData.cfg("demo", {}).get("chefe", {}).get("mult_vida", 3.0))
+		cfg_chefe = GameData.cfg("demo", {}).get("chefe", {})
+		var mv := float(cfg_chefe.get("mult_vida", 3.0))
 		selvagem.f.vida_max = int(round(selvagem.f.vida_max * mv))
 		selvagem.f.vida = selvagem.f.vida_max
+		selvagem.f.atq += int(cfg_chefe.get("bonus_ataque", 0))
+		selvagem.f.def_base += int(cfg_chefe.get("bonus_defesa", 0))
 		selvagem.f.nome = String(dados.get("nome_chefe", selvagem.f.nome))
 	# separa os dois: o Faun à frente do explorador, o selvagem a uma distância de luta
 	var eixo: Vector2 = ator_selvagem.position - w.jogador.position
@@ -231,6 +242,9 @@ func _physics_process(dt: float) -> void:
 			_golpes_lote.atualizar(aliado, dt)
 		if not _fim:
 			_golpes_lote.atualizar(selvagem, dt)
+	if not _fim and chefe:
+		_checar_fase()
+		_atualizar_onda(dt)
 	if not _fim:
 		_controle_jogador(dt)
 		_ia_selvagem(dt)
@@ -270,6 +284,9 @@ func _tick(k: Comb, dt: float) -> void:
 				k.dash_vel = 0.0
 				k.estado = "recupera"
 				k.t = float(c("recuperacao_aliado_s", 0.18)) if k.lado == "aliado" else float(c("recuperacao_selvagem_s", 0.7))
+				if chefe and k == selvagem and _combo and _rng.randf() < 0.5:
+					k.t *= 0.35   # fúria: emenda outro golpe quase sem respiro
+					k.cds["pensar"] = 0.0
 		"esquiva":
 			if k.t <= 0.0:
 				k.dash_vel = 0.0
@@ -544,7 +561,7 @@ func _tentar_golpe(k: Comb, g: Dictionary, chave: String, esp: bool) -> bool:
 		k.t = 0.35  # preparo próprio (buff/cura): sem perigo, sem marca no chão
 		_brilho(k.a, Color(1.4, 1.4, 0.8))
 	elif k.lado == "selvagem":
-		k.t = float(c("aviso_selvagem_s", 0.75)) * (1.25 if esp else 1.0)
+		k.t = float(c("aviso_selvagem_s", 0.75)) * (1.25 if esp else 1.0) * (_aviso_mult if chefe else 1.0)
 		_aviso(k)
 		if tutorial and not _tut_esquiva_feita:
 			_tut_pausa = true
@@ -708,7 +725,8 @@ func _acertar(k: Comb, alvo: Comb, golpe: Dictionary = {}, especial = null,
 	if not (k.golpe_esp if especial == null else especial):
 		k.f.carga = mini(k.f.carga_max, k.f.carga + 1)
 	if not (personalizado and chefe and alvo == selvagem):
-		alvo.empurrao = (k.olhar if dir == Vector2.ZERO else dir) * 260.0
+		var firm := float(cfg_chefe.get("firmeza", 1.0)) if chefe and alvo == selvagem else 1.0
+		alvo.empurrao = (k.olhar if dir == Vector2.ZERO else dir) * 260.0 * firm
 	_brilho(alvo.a, Color(2.2, 2.2, 2.2))
 	if alvo.lado == "aliado":
 		w.tremer(0.35)
@@ -853,14 +871,61 @@ func _ia_selvagem(dt: float) -> void:
 	var tipo := _tipo(esc[0])
 	var alcance := 9999.0 if tipo == "proprio" else _alcance(tipo)
 	if k.cds.get("pensar", 0.0) <= 0.0 and dist <= alcance * 0.9:
-		k.cds["pensar"] = float(c("recarga_selvagem_s", 1.4)) * _rng.randf_range(0.8, 1.3)
+		k.cds["pensar"] = float(c("recarga_selvagem_s", 1.4)) * _rng.randf_range(0.8, 1.3) * (_ritmo if chefe else 1.0)
 		if _tentar_golpe(k, esc[0], esc[1], esc[2]):
 			return
 	if dist > _alcance("corpo") * 0.8:
-		_deslocar(k, para.normalized() * float(c("vel_selvagem", 150)) * dt)
+		_deslocar(k, para.normalized() * float(c("vel_selvagem", 150)) * (_vel_mult if chefe else 1.0) * dt)
 		k.a.andando = true
 	else:
 		k.a.andando = false
+
+
+# ---------------- chefe: fases de fúria e onda de choque ----------------
+func _checar_fase() -> void:
+	var fases: Array = cfg_chefe.get("fases", [])
+	if fase >= fases.size() or selvagem.estado == "caido" or selvagem.f.vida <= 0:
+		return
+	var fr := float(selvagem.f.vida) / maxf(1.0, float(selvagem.f.vida_max))
+	if fr > float(fases[fase].get("vida", 0.5)):
+		return
+	var fd: Dictionary = fases[fase]
+	fase += 1
+	_ritmo = float(fd.get("ritmo", 1.0))
+	_aviso_mult = float(fd.get("aviso", 1.0))
+	_vel_mult = float(fd.get("vel", 1.0))
+	_combo = bool(fd.get("combo", false))
+	selvagem.f.carga = selvagem.f.carga_max   # volta da fúria com o especial pronto
+	selvagem.a.tocar("alegre")
+	selvagem.a.modulate = Color(1.35, 0.85, 0.8)
+	w.tremer(0.8)
+	_mensagem("%s se enfurece! (fase %d)" % [selvagem.f.nome, fase + 1], Color("ff7a6a"), 32)
+	# onda de choque: marca no chão, dá para escapar saindo do círculo ou esquivando
+	var od: Dictionary = cfg_chefe.get("onda_fase", {})
+	if not od.is_empty():
+		_onda = {"t": float(od.get("aviso_s", 1.1)), "dur": float(od.get("aviso_s", 1.1)), "raio": float(od.get("raio", 260)),
+			"pos": selvagem.a.position, "dano": int(od.get("dano", 3))}
+		selvagem.estado = "recupera"
+		selvagem.t = float(od.get("aviso_s", 1.1)) + 0.4
+
+
+func _atualizar_onda(dt: float) -> void:
+	if _onda.is_empty():
+		return
+	_onda["t"] -= dt
+	if _onda["t"] > 0.0:
+		return
+	var p: Vector2 = _onda["pos"]
+	var r: float = _onda["raio"]
+	_anel(p, r, Color("ff7a6a"))
+	w.tremer(0.7)
+	if aliado.a.position.distance_to(p) <= r and aliado.invul <= 0.0 and aliado.estado != "caido":
+		_dano(aliado, int(_onda["dano"]), true)
+		aliado.empurrao = (aliado.a.position - p).normalized() * 420.0
+		_checar_fim()
+	elif aliado.invul > 0.0:
+		_flutuante(aliado.a, "Desviou!", Color("8ff0ff"), 26)
+	_onda = {}
 
 
 func _aviso(k: Comb) -> void:
@@ -1017,13 +1082,15 @@ func _terminar(venceu: bool) -> void:
 	perdedor.a.create_tween().tween_property(perdedor.a, "modulate", Color(0.75, 0.75, 0.8), 0.4)
 	_mensagem("Vitória!" if venceu else "%s precisa descansar." % aliado.f.nome, UIKit.DOURADO if venceu else Color("ff8d8d"), 40)
 	await get_tree().create_timer(1.0).timeout
-	var res := Game.resultado_batalha(venceu, aliado_id, selvagem.f.nivel)
+	var rc: Dictionary = cfg_chefe.get("recompensa", {}) if chefe else {}
+	var res := Game.resultado_batalha(venceu, aliado_id, selvagem.f.nivel, float(rc.get("xp_mult", 1.0)) if venceu else 1.0,
+		bool(rc.get("xp_equipe_toda", false)) and venceu)
 	if venceu and w.jogador:
 		w.jogador.direcao(Vector2(0, 1))
 		w.jogador.tocar("vitoria")
 	if venceu:
 		var mv: Dictionary = Game.regra("moedas_vitoria", {"base": 8, "por_nivel": 2})
-		var ganho := int(mv.get("base", 8)) + int(mv.get("por_nivel", 2)) * selvagem.f.nivel
+		var ganho := int(mv.get("base", 8)) + int(mv.get("por_nivel", 2)) * selvagem.f.nivel + int(rc.get("moedas", 0))
 		Game.moedas += ganho
 		_flutuante(aliado.a, "+%d moedas" % ganho, UIKit.DOURADO, 24)
 	if res["forma"] != res["forma_antes"]:
@@ -1331,6 +1398,12 @@ func _mostrar_progresso(res: Dictionary) -> void:
 # visuais
 # =====================================================================
 func _desenhar_chao() -> void:
+	# onda de choque do chefe: círculo vermelho que vai enchendo até estourar
+	if not _onda.is_empty():
+		var pr := 1.0 - float(_onda["t"]) / maxf(0.01, float(_onda["dur"]))
+		_decal.draw_circle(_onda["pos"], _onda["raio"], Color(1, 0.25, 0.2, 0.12 + 0.18 * pr))
+		_decal.draw_circle(_onda["pos"], _onda["raio"] * pr, Color(1, 0.35, 0.25, 0.28))
+		_decal.draw_arc(_onda["pos"], _onda["raio"], 0, TAU, 72, Color(1, 0.45, 0.35, 0.95), 6.0)
 	# celular: área do golpe que está sendo mirado
 	if not mirando.is_empty() and not _fim and is_instance_valid(aliado.a):
 		var g := golpe_do_botao(mirando["tipo"], mirando["i"])
