@@ -1,6 +1,15 @@
 {
   "_nota_progressao": "Depois de vencer o chefe, libera o próximo bioma ao lado seguindo ordem_biomas (volta no sentido horário do mapa). PROVISÓRIO: confirmar a ordem com o Gah.",
   "limpeza_2_5d": {"_nota": "Fase de transição para 2,5D: sem árvores e, na cidade, só as casas (lojas, fonte, enfeites e placas saem até ganharem arte nova).", "sem_arvores": true, "so_casas": true},
+  "arvores_3d": {
+   "_nota": "Árvores 3D do Drive (Assets Cenário Árvore). Ficam em parte das antigas matas, com 'espaco' mínimo em blocos; 'costa' = perto do mar, 'agua' = beira de lago/rio. 'escala' vale para todas (modelos ~6 m de altura). PROVISÓRIO.",
+   "ativo": true, "escala": 0.62, "raio_transparencia": 2.4,
+   "biomas": {
+    "floresta": {"espaco": 3.6, "modelos": ["Faun_World_Arvore_Antiga_Cosmo", "Faun_World_Arvore_Trepadeiras_Cosmo", "Faun_World_Pinheiro_Cosmo"]},
+    "lagoa": {"espaco": 4.5, "modelos": ["Faun_World_Salgueiro_Cosmo"], "costa": "Faun_World_Palmeira_Cosmo", "agua": "Faun_World_Mangue_Cosmo"},
+    "canion": {"espaco": 5.5, "modelos": ["Faun_World_Baoba_Cosmo"]}
+   }
+  },
   "ordem_biomas": ["penhascos", "caldeira", "vale", "lagoa", "canion", "floresta"],
   "autosalvar_segundos": 15,
  "progressao": {

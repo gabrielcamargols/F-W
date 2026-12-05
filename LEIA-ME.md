@@ -207,6 +207,12 @@ Texturas do chão: `python3 tools/gerar_texturas_relevo.py` refaz `terreno3d/tex
 2D sem o quadriculado das peças. As transições (biomas, capim, areia, trilhas, neve, paredões) são
 degradês com borda irregular; `"relevo_mistura_nitidez"` (padrão 0,25) deixa a mistura mais macia ou mais seca.
 
+**Árvores 3D** (Drive · Assets Cenário Árvore): os modelos GLB ficam em `assets/arvores/` e entram
+em parte das antigas matas — Floresta (árvore antiga, trepadeiras, pinheiro), Lagoa (salgueiro;
+palmeira perto do mar; mangue na beira da água) e Cânion (baobá). O bloco do tronco bloqueia a passagem;
+quando o explorador passa atrás de uma árvore, a copa fica vazada em xadrez. Ajustes em
+`data/config.json` → `"arvores_3d"` (espaçamento por bioma, escala, raio da transparência).
+
 **Fase 2,5D:** `data/config.json` → `"limpeza_2_5d"` tira todas as árvores e, na cidade, tudo que não é casa
 (lojas, laboratório, arena, fonte, enfeites, placas) — sem deixar paredes invisíveis — até chegarem as artes novas.
 

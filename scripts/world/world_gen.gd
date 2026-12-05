@@ -22,6 +22,7 @@ var predios: Array = []      # {tipo, x0, y0, larg, alt, porta}
 var objetos: Array = []      # {tipo, tile, bloqueia}
 var npcs: Array = []         # {id, tile}
 var placas: Array = []       # {tile, bioma}
+var arvores3d: Array = []    # {tile: Vector2i, modelo: String, rot: float, escala: float} — árvores 3D (GLB)
 var portoes: Array = []      # {tile (lado do bioma), para}
 var borda_v := PackedByteArray()  # borda vertical à ESQUERDA do bloco (x, y): entre (x-1, y) e (x, y)
 var borda_h := PackedByteArray()  # borda horizontal ACIMA do bloco (x, y): entre (x, y-1) e (x, y)
@@ -49,8 +50,12 @@ func limpar_2_5d(sem_arvores: bool, so_casas: bool) -> void:
 	var T_ := "T".unicode_at(0)
 	var H_ := "H".unicode_at(0)
 	if sem_arvores:
+		_escolher_arvores3d()
+		var fica := {}
+		for a in arvores3d:
+			fica[a["tile"]] = true
 		for i in terreno.size():
-			if terreno[i] == T_:
+			if terreno[i] == T_ and not fica.has(Vector2i(i % W, i / W)):
 				terreno[i] = ".".unicode_at(0)
 	if not so_casas:
 		return
@@ -74,6 +79,59 @@ func limpar_2_5d(sem_arvores: bool, so_casas: bool) -> void:
 			por_(t.x, t.y, "g" if bi(t.x, t.y) == 0 else ".")
 	objetos = objs
 	placas = []
+
+
+## Árvores 3D (data/config.json → arvores_3d): das antigas matas ("T") escolhe algumas, espaçadas,
+## por bioma; o bloco do tronco continua bloqueado. Modelo conforme o lugar (palmeira na areia/costa,
+## mangue na beira da água, salgueiro no resto da Lagoa...).
+func _escolher_arvores3d() -> void:
+	arvores3d = []
+	var cfg: Dictionary = GameData.cfg("arvores_3d", {})
+	if not bool(cfg.get("ativo", true)):
+		return
+	var biomas: Dictionary = cfg.get("biomas", {})
+	var ocupado := {}
+	var cand: Array = []
+	for y in H:
+		for x in W:
+			if terreno[y * W + x] == "T".unicode_at(0) and biomas.has(BIOMAS[bi(x, y)]):
+				cand.append(Vector2i(x, y))
+	# ordem pseudoaleatória fixa (o mapa é sempre o mesmo)
+	cand.sort_custom(func(a, b): return ((a.x * 73856093) ^ (a.y * 19349663)) % 1000003 < ((b.x * 73856093) ^ (b.y * 19349663)) % 1000003)
+	for t in cand:
+		var bc: Dictionary = biomas[BIOMAS[bi(t.x, t.y)]]
+		var esp := float(bc.get("espaco", 4.0))
+		var r := int(ceil(esp))
+		var livre := true
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if ocupado.has(t + Vector2i(dx, dy)) and Vector2(dx, dy).length() < esp:
+					livre = false
+		if not livre:
+			continue
+		ocupado[t] = true
+		var h: int = ((t.x * 31 + t.y * 17) * 2654435761) & 0xffff
+		arvores3d.append({"tile": t, "modelo": _modelo_arvore(t, bc, h), "rot": float(h % 360), "escala": 0.9 + float((h >> 4) % 5) * 0.05})
+
+
+func _modelo_arvore(t: Vector2i, bc: Dictionary, h: int) -> String:
+	var perto_agua := false
+	var perto_mar := false
+	for dy in range(-3, 4):
+		for dx in range(-3, 4):
+			var q := t + Vector2i(dx, dy)
+			if q.x < 0 or q.y < 0 or q.x >= W or q.y >= H:
+				continue
+			if bi(q.x, q.y) == MAR:
+				perto_mar = true
+			elif ch(q.x, q.y) == "~" and absi(dx) <= 2 and absi(dy) <= 2:
+				perto_agua = true
+	if perto_mar and bc.has("costa"):
+		return bc["costa"]
+	if perto_agua and bc.has("agua"):
+		return bc["agua"]
+	var lista: Array = bc.get("modelos", [])
+	return lista[h % lista.size()] if not lista.is_empty() else ""
 
 
 func bi(x: int, y: int) -> int:

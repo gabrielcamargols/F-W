@@ -72,6 +72,13 @@ func _rodar() -> void:
 		if feitos.size() == 1:
 			await foto("passagem_" + WorldGen.BIOMAS[para_b])
 
+	# 2a) árvores 3D: explorador logo atrás (ao norte) de uma árvore — a copa fica em xadrez
+	ok(g.arvores3d.size() > 50, "árvores 3D no mapa (%d)" % g.arvores3d.size())
+	for a in g.arvores3d:
+		if g.bi(a["tile"].x, a["tile"].y) == WorldGen.BIOMAS.find("floresta") and g.ch(a["tile"].x, a["tile"].y - 1) != "#":
+			await _ir(w, a["tile"] + Vector2i(0, -1))
+			await foto("arvore_na_frente")
+			break
 	# 2b) câmera normal no alto dos Penhascos: o explorador continua no meio da tela
 	await _ir(w, _mais_alto(g, rel, WorldGen.BIOMAS.find("penhascos")))
 	await esperar(1.0)

@@ -860,6 +860,8 @@ func _criar_chunk(k: Vector2i) -> Node2D:
 				"b":
 					_sprite(_tex_obj("arbusto", bid), t, n)
 				"T":
+					if bool(GameData.cfg("arvores_3d", {}).get("ativo", true)):
+						continue  # árvore 3D (mundo3d) — o bloco só guarda o tronco
 					# árvores grandes: em matas densas desenha uma sim, outra não (xadrez), para não amontoar
 					var vizinhas := int(ch(x - 1, y) == "T") + int(ch(x + 1, y) == "T") + int(ch(x, y - 1) == "T") + int(ch(x, y + 1) == "T")
 					if vizinhas >= 3 and (x + y) % 2 == 1:

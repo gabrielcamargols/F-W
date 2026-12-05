@@ -33,6 +33,9 @@ var _mat_sombra: ShaderMaterial
 var _alvo_cam := Vector3.ZERO
 var tremor := 0.0
 var terreno: Terreno3DMundo   # relevo Terrain3D (quando existe)
+var _arv_chunk := {}          # Vector2i chunk -> [árvores 3D]
+var _arv_modelos := {}        # nome do GLB -> [{mesh, xform, mat}]
+var _arv_mats: Array = []
 
 
 static func p3(p: Vector2, h: float = 0.0) -> Vector3:
@@ -68,6 +71,7 @@ func setup(p_w) -> void:
 	if c2:
 		c2.enabled = false
 	_estaticos(w.mundo, "cidade")
+	_indexar_arvores()
 	for k in w.chunks:
 		chunk_criado(k, w.chunks[k])
 	w.projetar = projetar
@@ -187,6 +191,7 @@ func _process(dt: float) -> void:
 		return
 	var pj: Vector2 = w.jogador.position
 	_atualizar_vazado()
+	_arvores_seguem_jogador()
 	cam2d.position = pj.round()
 	chao.position = Vector3(cam2d.position.x / T, 0.0, cam2d.position.y / T)
 	if terreno:
@@ -426,7 +431,98 @@ func chunk_criado(k: Vector2i, n: Node2D) -> void:
 	var no := _estaticos(n, "chunk")
 	if terreno == null:
 		_bloco_chunk(k, no)
+	_arvores_chunk(k, no)
 	_chunks[k] = no
+
+
+# ---------------- árvores 3D (GLB) ----------------
+func _indexar_arvores() -> void:
+	_arv_chunk.clear()
+	for a in w.g.arvores3d:
+		var t: Vector2i = a["tile"]
+		var k := Vector2i(t.x / w.CHUNK, t.y / w.CHUNK)
+		if not _arv_chunk.has(k):
+			_arv_chunk[k] = []
+		_arv_chunk[k].append(a)
+
+
+## Peças do modelo (tronco, folhagem...) com o material trocado pelo da transparência perto do explorador.
+func _modelo_arvore(nome: String) -> Array:
+	if _arv_modelos.has(nome):
+		return _arv_modelos[nome]
+	var partes: Array = []
+	var arq := "res://assets/arvores/%s.glb" % nome
+	if ResourceLoader.exists(arq):
+		var cena: Node = (load(arq) as PackedScene).instantiate()
+		for mi in cena.find_children("*", "MeshInstance3D", true, false):
+			var xf: Transform3D = mi.transform
+			var pai: Node = mi.get_parent()
+			while pai != cena and pai is Node3D:
+				xf = (pai as Node3D).transform * xf
+				pai = pai.get_parent()
+			var m: Mesh = mi.mesh
+			for s in m.get_surface_count():
+				var base := mi.get_active_material(s) as BaseMaterial3D
+				var sm := ShaderMaterial.new()
+				sm.shader = preload("res://shaders/arvore_3d.gdshader")
+				if base:
+					sm.set_shader_parameter("tex", base.albedo_texture)
+					sm.set_shader_parameter("usa_tex", base.albedo_texture != null)
+					sm.set_shader_parameter("cor", base.albedo_color)
+					sm.set_shader_parameter("folha", base.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED)
+					sm.set_shader_parameter("corte", base.alpha_scissor_threshold if base.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR else 0.45)
+				sm.set_shader_parameter("raio_fade", float(GameData.cfg("arvores_3d", {}).get("raio_transparencia", 2.4)))
+				_arv_mats.append(sm)
+				var so := m if m.get_surface_count() == 1 else _superficie(m, s)
+				partes.append({"mesh": so, "xform": xf, "mat": sm})
+		cena.free()
+	_arv_modelos[nome] = partes
+	return partes
+
+
+func _superficie(m: Mesh, s: int) -> Mesh:
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(m.surface_get_primitive_type(s), m.surface_get_arrays(s))
+	return am
+
+
+func _arvores_chunk(k: Vector2i, pai: Node3D) -> void:
+	if not _arv_chunk.has(k):
+		return
+	var esc_base := float(GameData.cfg("arvores_3d", {}).get("escala", 0.62))
+	var por_modelo := {}
+	for a in _arv_chunk[k]:
+		if not por_modelo.has(a["modelo"]):
+			por_modelo[a["modelo"]] = []
+		por_modelo[a["modelo"]].append(a)
+	for nome in por_modelo:
+		var lista: Array = por_modelo[nome]
+		var bases: Array = []
+		for a in lista:
+			var p := w._centro(a["tile"]) as Vector2
+			var s: float = esc_base * float(a["escala"])
+			var b := Basis(Vector3.UP, deg_to_rad(float(a["rot"]))).scaled(Vector3.ONE * s)
+			bases.append(Transform3D(b, p3(p, _altura_px(p) - 0.05)))
+		for parte in _modelo_arvore(nome):
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = parte["mesh"]
+			mm.instance_count = bases.size()
+			for i in bases.size():
+				mm.set_instance_transform(i, bases[i] * parte["xform"])
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.material_override = parte["mat"]
+			pai.add_child(mmi)
+
+
+func _arvores_seguem_jogador() -> void:
+	if _arv_mats.is_empty() or w.jogador == null:
+		return
+	var p: Vector2 = w.jogador.position
+	var j := p3(p, _altura_px(p))
+	for m in _arv_mats:
+		m.set_shader_parameter("jogador", j)
 
 
 func chunk_removido(k: Vector2i) -> void:
