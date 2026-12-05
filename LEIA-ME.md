@@ -144,6 +144,23 @@ painel FileSystem) e use a aba **2D**. O jogo lê essa cena toda vez que abre (`
 Salve com **Ctrl+S** e rode o jogo (F5).
 Para recomeçar do mapa gerado: `godot --path . -- --congelar-mapa forcar` (apaga as edições).
 
+## Sprites dos Fauns (Drive · Sprite Sheet → Fauns)
+
+Os Fauns com folha de sprites andam nas 8 direções e animam golpes e reações; os outros continuam com
+a ilustração parada. Folhas integradas: Bullmor (Bebê, Jovem, Adulto), Piglek (Bebê), Nimbaru (Bebê,
+Jovem, Adulto — voa e fica pairando quando para), Pearlum (Bebê, saltinho) e o chefe Tyrex (Vale).
+Valem para o parceiro, os selvagens, o chefe, a troca de Faun na luta e a mesa dos iniciais.
+
+- Refazer: baixe as folhas do Drive numa pasta e rode `python3 tools/prep_sprites_fauns.py <pasta>`
+  (recorta, limpa pontinhos, alinha os pés e gera `assets/fauns/sprites/` + `data/sprites_fauns.json`).
+- `data/config.json` → `"sprites_fauns": false` volta às ilustrações paradas.
+- **Provisório (confirmar):** folhas de golpes sem nome por linha seguem esta ordem — 6 linhas:
+  ataque básico, habilidade 1, 2, 3, especial, esquiva (como os arquivos do Bullmor Bebê);
+  4 linhas: habilidade 1, 2, 3, especial (o ataque básico usa a habilidade 1).
+  Reações (4 linhas): parado, alegre (vitória), dano, derrota.
+- Ainda não usados: as folhas de efeitos (raios, ondas) e "Ondas Elétricas – Corpo" do Nimbaru Adulto.
+- Teste: `-- --sprites-teste shots=pasta`.
+
 ## Jogo salvo e próximos biomas
 
 - **Salvar:** o jogo grava sozinho no mapa a cada 15 s (`autosalvar_segundos`), ao concluir missões,

@@ -65,11 +65,13 @@ func setup(p_w) -> void:
 	pl.definir_prof(w.escala_em(placa_pos.y))
 	# o chefe
 	if not Game.missoes.get("chefe", false):
-		chefe_ator = Actor.new()
 		var alt: float = GameData.altura_faun(dados_chefe["base"], w.altura_parceiro, "Adulto") * 1.6
-		chefe_ator.largura_max = alt * 1.6
-		chefe_ator.espelhar_base = String(dados_chefe.get("olha", "esquerda")) != "direita"
-		chefe_ator.setup(load(dados_chefe["arte"]), alt)
+		chefe_ator = FaunSprites.ator(String(dados_chefe.get("sprites", "")), "chefe", alt)
+		if chefe_ator == null:
+			chefe_ator = Actor.new()
+			chefe_ator.largura_max = alt * 1.6
+			chefe_ator.espelhar_base = String(dados_chefe.get("olha", "esquerda")) != "direita"
+			chefe_ator.setup(load(dados_chefe["arte"]), alt)
 		chefe_ator.position = pos_chefe
 		chefe_ator.name = "Chefe"
 		w.mundo.add_child(chefe_ator)
@@ -114,7 +116,7 @@ func _process(dt: float) -> void:
 		_decal.queue_redraw()
 	_atualizar_rotulos()
 	if chefe_ator and is_instance_valid(chefe_ator) and not (w.batalha and w.batalha.ativa):
-		chefe_ator.olhar(w.jogador.position.x - chefe_ator.position.x)
+		chefe_ator.direcao(w.jogador.position - chefe_ator.position)
 
 
 func _desenhar() -> void:

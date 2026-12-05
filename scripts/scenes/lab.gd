@@ -25,10 +25,12 @@ func _ready() -> void:
 	altura_parceiro = 78.0
 
 	for id in PADS:
-		var a := Actor.new()
-		a.largura_max = 64.0 * 1.45
-		a.espelhar_base = GameData.olha_esquerda(id)
-		a.setup(GameData.tex(GameData.faun(id)["arte"]), GameData.altura_faun(id, 68.0))
+		var a := FaunSprites.ator(id, String(GameData.faun(id).get("estagio", "Bebê")), GameData.altura_faun(id, 68.0))
+		if a == null:
+			a = Actor.new()
+			a.largura_max = 64.0 * 1.45
+			a.espelhar_base = GameData.olha_esquerda(id)
+			a.setup(GameData.tex(GameData.faun(id)["arte"]), GameData.altura_faun(id, 68.0))
 		a.position = PADS[id]
 		a.name = "Pad_" + id
 		add_child(a)  # sobre a mesa (fora da ordenação do piso)
@@ -180,7 +182,7 @@ func _process(_dt: float) -> void:
 	if jogador and etapa == "mesa":
 		for id in iniciais:
 			var a: Actor = iniciais[id]
-			a.olhar(jogador.position.x - a.position.x)
+			a.direcao(jogador.position - a.position)
 
 
 ## Dr. Felps entrega a Pasta de Cartinhas e as 10 Cartinhas Faun iniciais (composição em config → itens_regras).

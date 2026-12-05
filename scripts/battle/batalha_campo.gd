@@ -71,6 +71,7 @@ class Comb:
 	var eco_t := 0.0
 	var eco_alvo := 0
 	var soltou_rebate := false
+	var chave_golpe := ""     # basico, hab_0..2, especial (escolhe a animação da folha)
 
 
 func c(chave: String, padrao = 0.0):
@@ -289,7 +290,7 @@ func _mover_ator(k: Comb, dt: float) -> void:
 	if mov != Vector2.ZERO:
 		_deslocar(k, mov)
 	a.set_meta("olhar_para", a.position + k.olhar * 40.0)
-	a.olhar(k.olhar.x)
+	a.direcao(k.olhar)
 	a.definir_prof(w.escala_em(a.position.y))
 
 
@@ -460,6 +461,7 @@ func _esquivar(k: Comb) -> void:
 	var dur := float(c("esquiva_dur_s", 0.25))
 	k.dash_vel = float(c("esquiva_dist", 150)) / dur
 	k.estado = "esquiva"
+	k.a.tocar("esquiva")
 	k.t = dur
 	k.invul = float(c("esquiva_invul_s", 0.32))
 	k.a.pular()
@@ -525,6 +527,7 @@ func _tentar_golpe(k: Comb, g: Dictionary, chave: String, esp: bool) -> bool:
 	if k.lado == "selvagem" and chave != "basico":
 		k.cds[chave] *= 1.4
 	k.golpe = g
+	k.chave_golpe = chave
 	k.soltou_rebate = false
 	k.golpe_esp = esp
 	k.acertou = false
@@ -569,6 +572,7 @@ func _disparar(k: Comb) -> void:
 	k.estado = "ativo"
 	k.t = 0.18
 	k.a.set_meta("anim_unica", "attack")
+	FaunSprites.tocar_golpe(k.a, k.chave_golpe)
 	if g.has("campo") and tipo != "projetil" and g["campo"] != "raio":
 		_golpes_lote.disparar(k)
 		if k.soltou_rebate:
@@ -808,6 +812,10 @@ func _dano(alvo: Comb, v: int, sem_reducao := false) -> void:
 	if v > 0:
 		f.vida = maxi(0, f.vida - v)
 		f.marcadores += 1
+		if f.vida <= 0:
+			alvo.a.tocar("derrota", true)
+		elif alvo.a.tocando() == "" or alvo.a.tocando() == "dano":
+			alvo.a.tocar("dano")
 		_flutuante(alvo.a, "-%d" % v, Color("ff5a5a"), 34)
 	else:
 		_flutuante(alvo.a, "0", Color(1, 1, 1, 0.85), 30)
@@ -963,11 +971,13 @@ func _entrar(id: String, box: Control) -> void:
 	box.queue_free()
 	_h.erase("troca")
 	var forma := Game.forma_de(id)
-	var a := Actor.new()
 	var alt := GameData.altura_faun(id, w.altura_parceiro, forma)
-	a.largura_max = alt * 1.45
-	a.espelhar_base = GameData.olha_esquerda(id, forma)
-	a.setup(GameData.tex(AscensaoFX.arte_da_forma(id, forma)), alt)
+	var a := FaunSprites.ator(id, forma, alt)
+	if a == null:
+		a = Actor.new()
+		a.largura_max = alt * 1.45
+		a.espelhar_base = GameData.olha_esquerda(id, forma)
+		a.setup(GameData.tex(AscensaoFX.arte_da_forma(id, forma)), alt)
 	a.position = w.jogador.position + (selvagem.a.position - w.jogador.position).normalized() * 70.0
 	w.mundo.add_child(a)
 	a.definir_prof(w.escala_em(a.position.y))
@@ -1002,6 +1012,8 @@ func _terminar(venceu: bool) -> void:
 		k.dash_vel = 0.0
 	var perdedor := selvagem if venceu else aliado
 	perdedor.estado = "caido"
+	perdedor.a.tocar("derrota", true)
+	(aliado if venceu else selvagem).a.tocar("alegre")
 	perdedor.a.create_tween().tween_property(perdedor.a, "modulate", Color(0.75, 0.75, 0.8), 0.4)
 	_mensagem("Vitória!" if venceu else "%s precisa descansar." % aliado.f.nome, UIKit.DOURADO if venceu else Color("ff8d8d"), 40)
 	await get_tree().create_timer(1.0).timeout
@@ -1260,6 +1272,7 @@ func _encerrar() -> void:
 	_atores_extra.clear()
 	if is_instance_valid(w.parceiro):
 		w.parceiro.modulate = Color.WHITE
+		w.parceiro.parar_anim()
 	for pr in _proj:
 		pr["a"].queue_free()
 	_proj.clear()

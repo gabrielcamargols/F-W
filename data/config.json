@@ -286,6 +286,7 @@
     "base": "trovandu",
     "nome": "Tyrex",
     "arte": "res://assets/chefes/tyrex.png",
+    "sprites": "tyrex",
     "olha": "direita"
    },
    "lagoa": {

@@ -223,10 +223,13 @@ func criar_jogador(pos: Vector2) -> void:
 
 func criar_parceiro(pos: Vector2) -> void:
 	var d: Dictionary = GameData.faun(Game.inicial_id)
-	parceiro = Actor.new()
-	parceiro.largura_max = GameData.altura_faun(Game.inicial_id, altura_parceiro) * 1.45
-	parceiro.espelhar_base = GameData.olha_esquerda(Game.inicial_id)
-	parceiro.setup(GameData.tex(d["arte"]), GameData.altura_faun(Game.inicial_id, altura_parceiro))
+	var forma := Game.forma_de(Game.inicial_id)
+	parceiro = FaunSprites.ator(Game.inicial_id, forma, GameData.altura_faun(Game.inicial_id, altura_parceiro, forma))
+	if parceiro == null:
+		parceiro = Actor.new()
+		parceiro.largura_max = GameData.altura_faun(Game.inicial_id, altura_parceiro) * 1.45
+		parceiro.espelhar_base = GameData.olha_esquerda(Game.inicial_id)
+		parceiro.setup(GameData.tex(d["arte"]), GameData.altura_faun(Game.inicial_id, altura_parceiro))
 	parceiro.position = pos
 	parceiro.name = "Parceiro"
 	parceiro.set_meta("faun_id", Game.inicial_id)
@@ -290,7 +293,7 @@ func _seguir(dt: float) -> void:
 		var mv := d.normalized() * velocidade * 1.05 * dt
 		parceiro.position += mv
 		parceiro.andando = true
-		parceiro.olhar(mv.x)
+		parceiro.direcao(mv)
 	else:
 		parceiro.andando = false
 	parceiro.definir_prof(escala_em(parceiro.position.y))

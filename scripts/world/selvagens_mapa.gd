@@ -99,11 +99,13 @@ func _aparecer_em_ponto(pontos: Array, pj: Vector2, r: float) -> void:
 func _criar(p: Vector2, bid: String) -> void:
 	var id := GameData.sortear_selvagem(bid, _rng)
 	var ds: Dictionary = GameData.faun(id)
-	var a := Actor.new()
 	var alt := GameData.altura_faun(id, w.altura_parceiro)
-	a.largura_max = alt * 1.45
-	a.espelhar_base = GameData.olha_esquerda(id)
-	a.setup(GameData.tex(ds["arte"]), alt)
+	var a := FaunSprites.ator(id, String(ds.get("estagio", "Bebê")), alt)
+	if a == null:
+		a = Actor.new()
+		a.largura_max = alt * 1.45
+		a.espelhar_base = GameData.olha_esquerda(id)
+		a.setup(GameData.tex(ds["arte"]), alt)
 	a.position = p
 	a.name = "Selvagem_%s" % id
 	a.set_meta("faun_id_selvagem", id)
@@ -233,7 +235,7 @@ func _mover(s: Dictionary, dt: float, em_luta: bool) -> void:
 	if w.livre(novo) and bid_novo == s["bioma"]:
 		a.position = novo
 		a.andando = true
-		a.olhar(passo.x)
+		a.direcao(passo)
 		a.set_meta("olhar_para", a.position + passo)
 		a.definir_prof(w.escala_em(a.position.y))
 	else:

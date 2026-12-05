@@ -269,14 +269,12 @@ func _soltar_selvagem(w, bio: String, pers: String, desloc: Vector2, evitar := "
 		p = w.jogador.position + desloc.rotated(k * 0.5)
 	w.selvagens._criar(p, bio)
 	var s: Dictionary = w.selvagens.lista[-1]
-	if evitar != "" and s["id"] == evitar:
-		for id in GameData.bioma(bio)["selvagens"]:
-			if id != evitar and not Game._na_equipe(id):
-				s["id"] = id
-				var ds: Dictionary = GameData.faun(id)
-				s["a"].espelhar_base = GameData.olha_esquerda(id)
-				s["a"].setup(GameData.tex(ds["arte"]), GameData.altura_faun(id, w.altura_parceiro))
-				break
+	var tentativas := 0
+	while evitar != "" and s["id"] == evitar and tentativas < 30:
+		w.selvagens.remover(s["a"])
+		w.selvagens._criar(p, bio)
+		s = w.selvagens.lista[-1]
+		tentativas += 1
 	s["pers"] = pers
 	s["agressivo"] = pers == "hostil"
 	s["nivel"] = maxi(1, Game.nivel_de(Game.inicial_id) - 1)

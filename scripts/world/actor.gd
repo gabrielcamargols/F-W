@@ -20,6 +20,11 @@ var folha := false
 var _folha_oito_direcoes := false
 var dir_linha := 0
 var _anim_t := 0.0
+var col_repouso := 2          # coluna do quadro parado na folha de 8 direções (Gah: 2; Fauns: 0)
+var margem_pes_folha := 17.0  # px transparentes embaixo dos pés no quadro (folhas recortadas: 0)
+var px_ref := 0.0             # altura do quadro da caminhada (escala única p/ golpes e reações)
+var parado_loop := ""         # animação por direção tocada em loop quando parado (ex.: Nimbaru pairando)
+var _loop_t := 0.0
 const CICLO := [1, 2, 3, 2]
 const COLUNA_REPOUSO_8 := 2
 
@@ -80,16 +85,16 @@ func setup(tex: Texture2D, p_altura: float) -> Actor:
 
 
 ## Usa uma folha 4×4 ou uma folha 6×8 com direções em ordem da frente para a direita.
-func setup_folha(tex: Texture2D, p_altura: float, oito_direcoes := false) -> Actor:
+func setup_folha(tex: Texture2D, p_altura: float, oito_direcoes := false, colunas := 6) -> Actor:
 	folha = true
 	_folha_oito_direcoes = oito_direcoes
 	setup(tex, p_altura)
-	sprite.hframes = 6 if oito_direcoes else 4
+	sprite.hframes = colunas if oito_direcoes else 4
 	sprite.vframes = 8 if oito_direcoes else 4
 	sprite.material = material_volume(true, oito_direcoes)
 	sombra_proj.hframes = sprite.hframes
 	sombra_proj.vframes = sprite.vframes
-	sprite.frame = COLUNA_REPOUSO_8 if oito_direcoes else 0
+	sprite.frame = mini(col_repouso, sprite.hframes - 1) if oito_direcoes else 0
 	sombra_proj.frame = sprite.frame
 	_aplicar_escala()
 	return self
@@ -106,18 +111,26 @@ func _alt_quadro() -> float:
 	return h
 
 
+## Altura de referência para a escala (folhas de Fauns: a da caminhada, igual em todas as animações).
+func _alt_ref() -> float:
+	return px_ref if px_ref > 0.0 else _alt_quadro()
+
+
 func _aplicar_escala() -> void:
 	if sprite == null or sprite.texture == null:
 		return
-	var s := altura * escala_prof / _alt_quadro()
+	var s := altura * escala_prof / _alt_ref()
 	var espelho := -1.0 if (not folha and olhando_esq != espelhar_base) else 1.0
 	sprite.scale = Vector2(s * espelho, s)
-	var margem_pes := 6.0 if folha else 0.0
-	if _folha_oito_direcoes:
-		margem_pes = 17.0
-	sprite.offset = Vector2(0, -_alt_quadro() / 2.0 + margem_pes)
+	sprite.offset = Vector2(0, -_alt_quadro() / 2.0 + _margem_pes())
 	var larg := sprite.texture.get_width() / float(sprite.hframes) * s * (0.55 if folha else 1.0)
 	sombra.scale = Vector2(larg, larg)
+
+
+func _margem_pes() -> float:
+	if not folha:
+		return 0.0
+	return margem_pes_folha if _folha_oito_direcoes else 6.0
 
 
 func definir_prof(e: float) -> void:
@@ -193,16 +206,23 @@ func tocando() -> String:
 
 
 ## Toca uma animação extra uma vez (se existir). Devolve true se começou.
-func tocar(nome: String) -> bool:
+## segurar = fica no último quadro até parar_anim() (ex.: caído na luta).
+func tocar(nome: String, segurar := false) -> bool:
 	if not folha or not extras.has(nome):
 		return false
-	_extra = {"nome": nome, "t": 0.0}
+	_extra = {"nome": nome, "t": 0.0, "segurar": segurar}
 	return true
+
+
+func parar_anim() -> void:
+	if not _extra.is_empty():
+		_parar_extra()
 
 
 func _parar_extra() -> void:
 	var nome := tocando()
 	_extra = {}
+	sprite.flip_h = false
 	sprite.texture = _tex_base
 	sprite.hframes = _grade_base.x
 	sprite.vframes = _grade_base.y
@@ -224,7 +244,9 @@ func _quadro_extra(dt: float) -> bool:
 	var n: int = int(e["cols"]) * (1 if e["por_dir"] else int(e["rows"]))
 	var i := int(_extra["t"])
 	if i >= n:
-		return false
+		if not _extra.get("segurar", false):
+			return false
+		i = n - 1
 	if sprite.texture != e["tex"]:
 		sprite.texture = e["tex"]
 		sprite.hframes = e["cols"]
@@ -234,7 +256,20 @@ func _quadro_extra(dt: float) -> bool:
 		sombra_proj.vframes = e["rows"]
 	var linha := clampi(dir_linha, 0, int(e["rows"]) - 1) if e["por_dir"] else 0
 	sprite.frame = linha * int(e["cols"]) + i
+	# folhas de golpe/reação desenhadas olhando para a direita: espelha quando vira para a esquerda
+	sprite.flip_h = olhando_esq and not e["por_dir"]
 	return true
+
+
+func _usar_tex(tex: Texture2D, cols: int, rows: int) -> void:
+	if sprite.texture == tex:
+		return
+	sprite.texture = tex
+	sprite.hframes = cols
+	sprite.vframes = rows
+	sombra_proj.texture = tex
+	sombra_proj.hframes = cols
+	sombra_proj.vframes = rows
 
 
 func _process(dt: float) -> void:
@@ -245,7 +280,7 @@ func _process(dt: float) -> void:
 		if _tex_base == null:
 			_tex_base = sprite.texture
 			_grade_base = Vector2i(sprite.hframes, sprite.vframes)
-		var col := COLUNA_REPOUSO_8 if _folha_oito_direcoes else 0
+		var col := mini(col_repouso, _grade_base.x - 1) if _folha_oito_direcoes else 0
 		# animações extras: andar interrompe; parado há um tempo toca "parado" (de frente)
 		if not _extra.is_empty() and andando and tocando() == "parado":
 			_parar_extra()
@@ -253,7 +288,7 @@ func _process(dt: float) -> void:
 			_parado_t = 0.0
 		else:
 			_parado_t += dt
-			if extras.has("parado") and _parado_t > _parado_prox:
+			if parado_loop == "" and extras.has("parado") and _parado_t > _parado_prox:
 				_parado_t = 0.0
 				_parado_prox = randf_range(7.0, 12.0)
 				dir_linha = 0
@@ -270,17 +305,26 @@ func _process(dt: float) -> void:
 		else:
 			_anim_t = 0.0
 		if not em_extra:
-			if andando:
-				var passo := int(_anim_t)
-				col = passo % sprite.hframes if _folha_oito_direcoes else CICLO[passo % CICLO.size()]
-			sprite.frame = dir_linha * sprite.hframes + col
+			sprite.flip_h = false
+			if not andando and parado_loop != "" and extras.has(parado_loop):
+				var pl: Dictionary = extras[parado_loop]
+				_usar_tex(pl["tex"], pl["cols"], pl["rows"])
+				_loop_t += dt * float(pl["fps"])
+				sprite.frame = clampi(dir_linha, 0, int(pl["rows"]) - 1) * int(pl["cols"]) + int(_loop_t) % int(pl["cols"])
+			else:
+				_usar_tex(_tex_base, _grade_base.x, _grade_base.y)
+				if andando:
+					var passo := int(_anim_t)
+					col = passo % sprite.hframes if _folha_oito_direcoes else CICLO[passo % CICLO.size()]
+				sprite.frame = dir_linha * sprite.hframes + col
+		sprite.offset = Vector2(0, -_alt_quadro() / 2.0 + _margem_pes())
 		var yf := 0.0
 		if _pulo > 0.0:
 			_pulo = maxf(0.0, _pulo - dt * 2.5)
 			yf -= sin((1.0 - _pulo) * PI) * 26.0 * escala_prof
 		sprite.position.y = yf
 		_sombra_altura(yf)
-		var bf := altura * escala_prof / _alt_quadro()
+		var bf := altura * escala_prof / _alt_ref()
 		sprite.scale = Vector2(bf, bf)
 		return
 	var y := 0.0

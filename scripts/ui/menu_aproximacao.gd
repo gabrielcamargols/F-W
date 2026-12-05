@@ -27,7 +27,7 @@ func _ready() -> void:
 	Game.abrir_modal()
 	s["parado"] = true
 	var a: Actor = s["a"]
-	a.olhar(w.jogador.position.x - a.position.x)
+	a.direcao(w.jogador.position - a.position)
 	var dcfg: Dictionary = GameData.cfg("demo", {})
 	var ds: Dictionary = GameData.faun(s["id"])
 	var inf := SelvagensMapa.info_pers(s["pers"])
