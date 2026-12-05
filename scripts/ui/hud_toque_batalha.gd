@@ -100,6 +100,8 @@ func _input(e: InputEvent) -> void:
 					if _mira.is_empty():
 						_mira = {"dedo": e.index, "b": b, "pos": e.position, "saiu": false, "dir": Vector2.ZERO}
 						bt.mirando = {"tipo": b["tipo"], "i": b["i"], "dir": Vector2.ZERO}
+						if _rebate(b):
+							bt.acao("hab", b["i"])
 						_mostrar_nome(_nome_golpe(b))
 				"esquiva":
 					bt.acao("esquiva")
@@ -139,11 +141,19 @@ func _soltar(p: Vector2) -> void:
 	var dir: Vector2 = _mira["dir"] if d.length() > ZONA_CANCELA * _escala else Vector2.ZERO
 	_mira = {}
 	bt.mirando = {}
-	if cancelou:
+	if _rebate(b):
+		bt.mira_toque = dir
+		bt._soltar_rebate()
+		bt.mira_toque = Vector2.ZERO
+	elif cancelou:
 		_mostrar_nome("Cancelado")
 	else:
 		bt.acao_mirada(b["tipo"], b["i"], dir)
 	queue_redraw()
+
+
+func _rebate(b: Dictionary) -> bool:
+	return bt.golpe_do_botao(b["tipo"], b["i"]).get("campo") == "rebate"
 
 
 func _nome_golpe(b: Dictionary) -> String:
@@ -250,6 +260,11 @@ func _desenhar_botao(f: Font, b: Dictionary, cor_elem: Color) -> void:
 			borda = UIKit.DOURADO
 		"fugir":
 			borda = Color("ff8d8d")
+	var continuacao: bool = bt.golpe_em_continuacao(tipo, b["i"])
+	if continuacao:
+		pronto = true
+		frac = 0.0
+		borda = UIKit.DOURADO
 	if _pisca.has(b) or (not _mira.is_empty() and _mira["b"] == b):
 		fundo = Color(borda.r * 0.45, borda.g * 0.45, borda.b * 0.45, 0.92)
 	draw_circle(c, r, fundo)
@@ -289,7 +304,9 @@ func _desenhar_botao(f: Font, b: Dictionary, cor_elem: Color) -> void:
 			y0 += 8 * _escala
 		for k in linhas.size():
 			_texto_centro(f, Vector2(c.x, y0 + k * 16.0 * _escala), linhas[k], int(13 * _escala), Color(1, 1, 1, a_txt))
-		if txt_cd != "":
+		if continuacao:
+			_texto_centro(f, c + Vector2(0, r * 0.62), "↻", int(16 * _escala), UIKit.DOURADO)
+		elif txt_cd != "":
 			_texto_centro(f, c + Vector2(0, r * 0.62), txt_cd + "s", int(14 * _escala), Color("ffe9a8"))
 		elif tipo == "especial" and not pronto:
 			_texto_centro(f, c + Vector2(0, r * 0.66), "%d/%d" % [bt.aliado.f.carga, bt.aliado.f.carga_max], int(13 * _escala), Color("c9a7ff"))

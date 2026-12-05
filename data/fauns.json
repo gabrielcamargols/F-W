@@ -656,7 +656,7 @@
     ]
   },
   "sinfonix": {
-    "nome": "Sinfonix",
+    "nome": "Sifonix",
     "elemento": "ar",
     "estagio": "Bebê",
     "porte": 0.9,
@@ -666,19 +666,21 @@
     "defesa": 4,
     "carga": 2,
     "arte": "res://assets/fauns/sinfonix.png",
-    "carta": "res://assets/cartas/sinfonix.jpg",
+    "carta": "",
     "arte_provisoria": "Recorte da carta individual.",
-    "descricao": "Toca uma flauta de vento pelo focinho.",
+    "descricao": "Aspira vento, detritos e projéteis pelo focinho.",
     "especial": {
-      "nome": "Flauta Suave",
-      "texto": "Ignora 1 de dano do oponente.",
-      "leitura": "Leitura mais forte: estado permanente na batalha; todo dano recebido é reduzido em 1 (não acumula).",
+      "nome": "Estouro de Sedimentos",
+      "texto": "Finca as patas e suga detritos e inimigos leves em um cone. Ao soltar, dispara o material acumulado num espalhamento largo. De perto, vários fragmentos podem atingir o mesmo alvo, até um limite de acertos.",
       "passos": [
         {
-          "t": "reducao",
-          "valor": 1
+          "t": "ataque"
         }
-      ]
+      ],
+      "vfx": {
+        "tipo": "cone"
+      },
+      "campo": "sedimentos"
     },
     "estagios": [
       {
@@ -699,6 +701,47 @@
     ],
     "supremo_artes": [
       "res://assets/fauns/progressao/sinfonix_supremo.png"
+    ],
+    "habilidades": [
+      {
+        "nome": "Rajada de Ar",
+        "texto": "Dispara um projétil de vento em linha reta.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "projetil"
+        },
+        "campo": "ar_base"
+      },
+      {
+        "nome": "Sopro Lateral",
+        "texto": "Solta um cone de vento que afasta inimigos leves.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "cone"
+        },
+        "campo": "onda"
+      },
+      {
+        "nome": "Sifão de Retorno",
+        "texto": "Suga e retém o primeiro projétil leve que entrar no cone à frente. Pressione de novo para cuspi-lo na direção da mira. Se nada for capturado, a segunda ativação dispara uma pequena rajada de ar.",
+        "passos": [
+          {
+            "t": "escudo"
+          }
+        ],
+        "vfx": {
+          "tipo": "cone"
+        },
+        "campo": "sifao"
+      }
     ]
   },
   "taturocha": {
@@ -1254,19 +1297,21 @@
     "ataque": 5,
     "defesa": 3,
     "carga": 2,
-    "provisorio": true,
     "arte": "res://assets/fauns/nimbaru.png",
     "carta": "",
-    "descricao": "Morceguinho das nuvens de tempestade. Ficha de combate PROVISÓRIA — aguardando a ficha oficial.",
+    "descricao": "Morcego das nuvens de tempestade que conduz raios com seu eco.",
     "especial": {
-      "nome": "Asas de Tempestade",
-      "texto": "(Provisório) Mergulha na nuvem e evita completamente o próximo ataque.",
-      "leitura": "Proposta de Claude enquanto a ficha oficial não chega.",
+      "nome": "Asa de Trovão",
+      "texto": "Abre as asas e faz um rasante em arco, deixando três pontos eletrificados no chão. Eles descarregam na ordem do voo após um breve aviso. Se houver um alvo marcado por Eco Condutor no alcance, a terceira descarga ocorre na posição que ele ocupa quando o aviso aparece.",
       "passos": [
         {
-          "t": "escudo"
+          "t": "ataque"
         }
-      ]
+      ],
+      "vfx": {
+        "tipo": "investida"
+      },
+      "campo": "asa"
     },
     "estagios": [
       {
@@ -1283,6 +1328,613 @@
         "estagio": "Sábio",
         "arte": "res://assets/fauns/progressao/nimbaru_sabio.png",
         "olha": "frente"
+      }
+    ],
+    "habilidades": [
+      {
+        "nome": "Faísca",
+        "texto": "Dispara um projétil elétrico rápido.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "projetil"
+        },
+        "campo": "raio_base"
+      },
+      {
+        "nome": "Pulso Estático",
+        "texto": "Libera uma descarga curta ao redor do corpo.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "area"
+        },
+        "campo": "raio"
+      },
+      {
+        "nome": "Eco Condutor",
+        "texto": "Emite um eco em cone que marca o primeiro inimigo atingido. Se Nimbaru acertar esse alvo com Faísca antes de a marca expirar, um segundo raio cai sobre ele e consome a marca.",
+        "passos": [
+          {
+            "t": "carga_extra",
+            "valor": 1
+          }
+        ],
+        "vfx": {
+          "tipo": "cone"
+        },
+        "campo": "eco"
+      }
+    ]
+  },
+  "abissirio": {
+    "nome": "Abissírio",
+    "elemento": "agua",
+    "estagio": "Bebê",
+    "porte": 1.0,
+    "olha": "esquerda",
+    "vida": 6,
+    "ataque": 5,
+    "defesa": 4,
+    "carga": 3,
+    "arte": "res://assets/fauns/abissirio.webp",
+    "carta": "",
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/abissirio_jovem.webp",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/abissirio_adulto.webp",
+        "olha": "esquerda"
+      }
+    ],
+    "descricao": "Pérolas de água sob pressão iluminam o caminho deste Faun abissal.",
+    "especial": {
+      "nome": "Três Luzes do Abismo",
+      "texto": "As lanternas disparam três esferas. As duas primeiras implodem em lados opostos do ponto mirado. A terceira detona no centro, com o maior impacto. Os círculos no chão mostram a ordem das explosões.",
+      "passos": [
+        {
+          "t": "ataque"
+        }
+      ],
+      "vfx": {
+        "tipo": "feixe"
+      },
+      "campo": "luzes"
+    },
+    "habilidades": [
+      {
+        "nome": "Jato d’Água",
+        "texto": "Dispara um projétil rápido em linha reta.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "projetil"
+        },
+        "campo": "agua_base"
+      },
+      {
+        "nome": "Onda Curta",
+        "texto": "Lança uma onda frontal que empurra inimigos leves.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "cone"
+        },
+        "campo": "onda"
+      },
+      {
+        "nome": "Pérola de Pressão",
+        "texto": "Deixa uma esfera de água parada no ponto mirado. Pressione de novo para implodir a esfera. Esperar a lanterna piscar antes de detonar amplia o raio. Na carga máxima, a esfera explode sozinha.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "feixe"
+        },
+        "campo": "perola"
+      }
+    ]
+  },
+  "atolnar": {
+    "nome": "Atolnar",
+    "elemento": "agua",
+    "estagio": "Bebê",
+    "porte": 1.0,
+    "olha": "esquerda",
+    "vida": 7,
+    "ataque": 4,
+    "defesa": 5,
+    "carga": 3,
+    "arte": "res://assets/fauns/atolnar.webp",
+    "carta": "",
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/atolnar_jovem.webp",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/atolnar_adulto.webp",
+        "olha": "esquerda"
+      }
+    ],
+    "descricao": "Guarda os recifes e faz crescer coral nas correntes que atravessa.",
+    "especial": {
+      "nome": "Atol das Marés",
+      "texto": "Gira no ponto mirado e faz brotar um anel baixo de recife com duas aberturas. Duas ondas partem do centro em sequência, causando dano e empurrando os inimigos leves. Atolnar recebe velocidade extra enquanto atravessa o recife.",
+      "passos": [
+        {
+          "t": "ataque"
+        }
+      ],
+      "vfx": {
+        "tipo": "area"
+      },
+      "campo": "atol"
+    },
+    "habilidades": [
+      {
+        "nome": "Jato d’Água",
+        "texto": "Dispara um projétil rápido em linha reta.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "projetil"
+        },
+        "campo": "agua_base"
+      },
+      {
+        "nome": "Onda Curta",
+        "texto": "Lança uma onda frontal que empurra inimigos leves.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "cone"
+        },
+        "campo": "onda"
+      },
+      {
+        "nome": "Recife de Guarda",
+        "texto": "Faz uma barreira baixa de coral crescer à frente. Ela absorve o primeiro projétil leve que a atingir e se desfaz. Atolnar pode circular pela lateral para contra-atacar.",
+        "passos": [
+          {
+            "t": "escudo"
+          }
+        ],
+        "vfx": {
+          "tipo": "proprio"
+        },
+        "campo": "recife"
+      }
+    ]
+  },
+  "voltibio": {
+    "nome": "Voltíbio",
+    "elemento": "raio",
+    "estagio": "Bebê",
+    "porte": 1.0,
+    "olha": "esquerda",
+    "vida": 5,
+    "ataque": 5,
+    "defesa": 3,
+    "carga": 3,
+    "arte": "res://assets/fauns/voltibio.webp",
+    "carta": "",
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/voltibio_jovem.webp",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/voltibio_adulto.webp",
+        "olha": "esquerda"
+      }
+    ],
+    "descricao": "A cauda de plugue e o núcleo das costas formam circuitos elétricos.",
+    "especial": {
+      "nome": "Curto-Circuito",
+      "texto": "Salta duas vezes e deixa um contato em cada pouso. O jogador escolhe a direção do segundo salto. No fim, o núcleo das costas acende e descarrega uma faixa elétrica entre os dois contatos.",
+      "passos": [
+        {
+          "t": "ataque"
+        }
+      ],
+      "vfx": {
+        "tipo": "investida"
+      },
+      "campo": "circuito"
+    },
+    "habilidades": [
+      {
+        "nome": "Faísca",
+        "texto": "Dispara um projétil elétrico rápido.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "projetil"
+        },
+        "campo": "raio_base"
+      },
+      {
+        "nome": "Pulso Estático",
+        "texto": "Libera uma descarga curta ao redor do corpo.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "area"
+        },
+        "campo": "raio"
+      },
+      {
+        "nome": "Tomada de Campo",
+        "texto": "Crava a cauda no chão e deixa um contato elétrico. Ao se afastar, mantém um fio de eletricidade ligado ao contato por alguns segundos. Inimigos que cruzam o fio sofrem dano uma vez por ativação. O fio se rompe ao atingir seu comprimento máximo.",
+        "passos": [
+          {
+            "t": "carga_extra",
+            "valor": 1
+          }
+        ],
+        "vfx": {
+          "tipo": "proprio"
+        },
+        "campo": "tomada"
+      }
+    ]
+  },
+  "flarin": {
+    "nome": "Flarin",
+    "elemento": "fogo",
+    "estagio": "Bebê",
+    "porte": 1.0,
+    "olha": "esquerda",
+    "vida": 5,
+    "ataque": 6,
+    "defesa": 3,
+    "carga": 3,
+    "arte": "res://assets/fauns/flarin.webp",
+    "carta": "",
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/flarin_jovem.webp",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/flarin_adulto.webp",
+        "olha": "esquerda"
+      }
+    ],
+    "descricao": "Semi-fênix de peito incandescente e penas em brasa.",
+    "especial": {
+      "nome": "Mergulho da Fornalha",
+      "texto": "Flarin ganha altura enquanto as chamas do peito se intensificam. O jogador ajusta o ponto de queda por um instante antes do mergulho. O impacto causa dano no centro e espalha uma onda de fogo pelo chão.",
+      "passos": [
+        {
+          "t": "ataque"
+        }
+      ],
+      "vfx": {
+        "tipo": "investida"
+      },
+      "campo": "fornalha"
+    },
+    "habilidades": [
+      {
+        "nome": "Bola de Fogo",
+        "texto": "Cospe um projétil em linha reta.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "projetil"
+        },
+        "campo": "fogo_base"
+      },
+      {
+        "nome": "Labareda Curta",
+        "texto": "Solta fogo em cone à frente.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "cone"
+        },
+        "campo": "fogo"
+      },
+      {
+        "nome": "Trilha de Penas",
+        "texto": "Voa rente ao chão e deixa um rastro de penas em brasa. Pressione de novo durante a janela do golpe para voltar pelo mesmo trajeto, reacendendo as penas em sequência.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "investida"
+        },
+        "campo": "penas"
+      }
+    ]
+  },
+  "meteorix": {
+    "nome": "Meteorix",
+    "elemento": "fogo",
+    "estagio": "Bebê",
+    "porte": 1.0,
+    "olha": "esquerda",
+    "vida": 6,
+    "ataque": 6,
+    "defesa": 3,
+    "carga": 3,
+    "arte": "res://assets/fauns/meteorix.webp",
+    "carta": "",
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/meteorix_jovem.webp",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/meteorix_adulto.webp",
+        "olha": "esquerda"
+      }
+    ],
+    "descricao": "Raposa-cometa que acelera usando a cauda como propulsor.",
+    "especial": {
+      "nome": "Cratera Errante",
+      "texto": "Enrola a cauda em volta do corpo e avança como um meteoro com direção ajustável. Ao colidir com um inimigo ou chegar ao fim do avanço, bate no chão e abre uma cratera. Após um aviso visual, o calor acumulado irrompe nessa mesma área.",
+      "passos": [
+        {
+          "t": "ataque"
+        }
+      ],
+      "vfx": {
+        "tipo": "investida"
+      },
+      "campo": "cratera"
+    },
+    "habilidades": [
+      {
+        "nome": "Bola de Fogo",
+        "texto": "Dispara um projétil em linha reta.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "projetil"
+        },
+        "campo": "fogo_base"
+      },
+      {
+        "nome": "Labareda Curta",
+        "texto": "Solta fogo em cone à frente.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "cone"
+        },
+        "campo": "fogo"
+      },
+      {
+        "nome": "Rastro de Cometa",
+        "texto": "A cauda impulsiona Meteorix numa corrida em linha reta. Quanto maior a distância percorrida sem bater, mais forte a primeira colisão com um inimigo. Se errar, Meteorix termina longe da posição inicial.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "investida"
+        },
+        "campo": "cometa"
+      }
+    ]
+  },
+  "nubrak": {
+    "nome": "Nubrak",
+    "elemento": "ar",
+    "estagio": "Bebê",
+    "porte": 1.0,
+    "olha": "esquerda",
+    "vida": 6,
+    "ataque": 4,
+    "defesa": 5,
+    "carga": 3,
+    "arte": "res://assets/fauns/nubrak.webp",
+    "carta": "",
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/nubrak_jovem.webp",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/nubrak_adulto.webp",
+        "olha": "esquerda"
+      }
+    ],
+    "descricao": "A câmara do peito comprime vento para o próximo golpe.",
+    "especial": {
+      "nome": "Pulmão do Vendaval",
+      "texto": "A câmara se enche e libera três ondas amplas, uma a cada pulsação. Nubrak fica no lugar durante a descarga. O jogador pode ajustar a direção entre as ondas para acompanhar inimigos em movimento.",
+      "passos": [
+        {
+          "t": "ataque"
+        }
+      ],
+      "vfx": {
+        "tipo": "cone"
+      },
+      "campo": "pulmao"
+    },
+    "habilidades": [
+      {
+        "nome": "Rajada de Ar",
+        "texto": "Dispara um projétil de vento em linha reta.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "projetil"
+        },
+        "campo": "ar_base"
+      },
+      {
+        "nome": "Sopro Lateral",
+        "texto": "Solta um cone de vento que afasta inimigos leves.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "cone"
+        },
+        "campo": "onda"
+      },
+      {
+        "nome": "Câmara de Rebate",
+        "texto": "Segure para fechar as mãos sobre a câmara e reduzir o dano do primeiro golpe frontal recebido. Solte para disparar uma rajada em cone. A rajada fica maior se Nubrak tiver defendido um golpe durante a preparação.",
+        "passos": [
+          {
+            "t": "ataque"
+          },
+          {
+            "t": "buff_def",
+            "valor": 1
+          }
+        ],
+        "vfx": {
+          "tipo": "cone"
+        },
+        "campo": "rebate"
+      }
+    ]
+  },
+  "zefrino": {
+    "nome": "Zefrino",
+    "elemento": "ar",
+    "estagio": "Bebê",
+    "porte": 1.0,
+    "olha": "esquerda",
+    "vida": 5,
+    "ataque": 5,
+    "defesa": 4,
+    "carga": 3,
+    "arte": "res://assets/fauns/zefrino.webp",
+    "carta": "",
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/zefrino_jovem.webp",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/zefrino_adulto.webp",
+        "olha": "esquerda"
+      }
+    ],
+    "descricao": "Molda correntes de vento que atacam por lados opostos.",
+    "especial": {
+      "nome": "Quatro Mãos do Vendaval",
+      "texto": "Cada mão forma uma lâmina de vento. Zefrino pode se mover enquanto elas giram ao redor do corpo, atingindo inimigos próximos. Pressione de novo para lançar as lâminas restantes em leque na direção da mira. Se não lançar, elas desaparecem ao fim da duração.",
+      "passos": [
+        {
+          "t": "ataque"
+        }
+      ],
+      "vfx": {
+        "tipo": "area"
+      },
+      "campo": "maos"
+    },
+    "habilidades": [
+      {
+        "nome": "Rajada de Ar",
+        "texto": "Dispara um projétil de vento em linha reta.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "projetil"
+        },
+        "campo": "ar_base"
+      },
+      {
+        "nome": "Sopro Lateral",
+        "texto": "Solta um cone de vento que afasta inimigos leves.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "cone"
+        },
+        "campo": "onda"
+      },
+      {
+        "nome": "Ventos Cruzados",
+        "texto": "Lança duas lâminas de vento por fora da linha de mira. Elas fazem curvas de lados opostos e se cruzam no ponto mirado. Um alvo na interseção pode receber os dois golpes.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "feixe"
+        },
+        "campo": "ventos"
       }
     ]
   }

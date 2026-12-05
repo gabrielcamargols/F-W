@@ -32,7 +32,8 @@
     "selvagens": [
       "trovandu",
       "quivolt",
-      "nimbaru"
+      "nimbaru",
+      "voltibio"
     ],
     "cor": "#f2c230",
     "trilha": {
@@ -116,7 +117,9 @@
     "pista": "Uma sequência de círculos na superfície termina junto à margem.",
     "selvagens": [
       "pluvim",
-      "pearlum"
+      "pearlum",
+      "abissirio",
+      "atolnar"
     ],
     "cor": "#3fa9f5",
     "trilha": {
@@ -215,7 +218,9 @@
     "pista": "As folhas sobem de repente na curva abrigada do vento.",
     "selvagens": [
       "sinfonix",
-      "ecolito"
+      "ecolito",
+      "nubrak",
+      "zefrino"
     ],
     "cor": "#a9dcff",
     "trilha": {
@@ -469,7 +474,9 @@
     "pista": "Há marcas recentes na cinza fria. Elas contornam uma pedra aquecida.",
     "selvagens": [
       "brasata",
-      "carvoque"
+      "carvoque",
+      "flarin",
+      "meteorix"
     ],
     "cor": "#ff5a2a",
     "trilha": {
@@ -534,6 +541,6 @@
     "carta": "res://assets/cidade/batalha_arena.jpg",
     "cor": "#1f8fe8",
     "bonus": {"aliado": {}, "selvagem": {}, "bot": {}, "boss": {}},
-    "selvagens": ["bamburu", "brasata", "buterock", "carvoque", "ecolito", "monolisco", "nimbaru", "pearlum", "pluvim", "quivolt", "sinfonix", "soru", "taturocha", "trovandu", "viridonte"]
+    "selvagens": ["bamburu", "brasata", "buterock", "carvoque", "ecolito", "monolisco", "nimbaru", "pearlum", "pluvim", "quivolt", "sinfonix", "soru", "taturocha", "trovandu", "viridonte", "abissirio", "atolnar", "voltibio", "flarin", "meteorix", "nubrak", "zefrino"]
   }
 }

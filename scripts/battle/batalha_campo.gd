@@ -24,6 +24,7 @@ var dados_selvagem: Dictionary
 var centro := Vector2.ZERO
 var _fim := false
 var _rng := RandomNumberGenerator.new()
+var _golpes_lote := preload("res://scripts/battle/golpes_lote.gd").new(self)
 var _proj: Array = []     # projéteis em voo
 var _decal: Node2D       # desenhos no chão (avisos, arena)
 var hud: CanvasLayer
@@ -66,6 +67,10 @@ class Comb:
 	var protetor_t := 0.0     # recarga restante do Protetor
 	var capa := false         # veste a Capa de Bioma
 	var aviso: Node2D
+	var lote: Dictionary = {}
+	var eco_t := 0.0
+	var eco_alvo := 0
+	var soltou_rebate := false
 
 
 func c(chave: String, padrao = 0.0):
@@ -220,6 +225,12 @@ func _physics_process(dt: float) -> void:
 		_tick(k, dt)
 	aliado.protetor_t = maxf(0.0, aliado.protetor_t - dt)
 	if not _fim:
+		_golpes_lote.atualizar_eventos(dt)
+		if not _fim:
+			_golpes_lote.atualizar(aliado, dt)
+		if not _fim:
+			_golpes_lote.atualizar(selvagem, dt)
+	if not _fim:
 		_controle_jogador(dt)
 		_ia_selvagem(dt)
 	_projeteis(dt)
@@ -302,10 +313,10 @@ func _deslocar(k: Comb, mov: Vector2) -> void:
 func _controle_jogador(dt: float) -> void:
 	var k := aliado
 	var dir := Input.get_vector("mover_esq", "mover_dir", "mover_cima", "mover_baixo")
-	if k.estado == "livre" or k.estado == "recupera":
+	if k.estado in ["livre", "recupera"] and not _golpes_lote.trava_movimento(k):
 		if dir.length() > 0.1:
 			var vel := float(c("vel_faun", 250)) * (0.55 if k.estado == "recupera" else 1.0)
-			_deslocar(k, dir * vel * dt)
+			_deslocar(k, dir * vel * _golpes_lote.velocidade(k) * dt)
 			k.olhar = dir.normalized()
 			k.a.andando = true
 		else:
@@ -331,6 +342,8 @@ func _input(e: InputEvent) -> void:
 		acao("basico")
 	elif mira_mouse and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
 		acao("esquiva")
+	elif e.is_action_released("hab_3") and golpe_do_botao("hab", 2).get("campo") == "rebate":
+		_soltar_rebate()
 	elif e.is_action_pressed("atacar"):
 		acao("basico")
 	elif e.is_action_pressed("esquivar"):
@@ -367,6 +380,10 @@ func golpe_do_botao(tipo: String, i: int = 0) -> Dictionary:
 	return {}
 
 
+func golpe_em_continuacao(tipo: String, i: int) -> bool:
+	return _golpes_lote.pode_repetir(aliado, golpe_do_botao(tipo, i))
+
+
 func chave_do_botao(tipo: String, i: int = 0) -> String:
 	return "basico" if tipo == "basico" else ("hab_%d" % i if tipo == "hab" else "especial")
 
@@ -393,6 +410,11 @@ func acao_mirada(tipo: String, i: int, dir: Vector2) -> void:
 
 
 ## Comando vindo do teclado ou dos botões da tela.
+func _soltar_rebate() -> void:
+	if ativa and not _fim:
+		_golpes_lote.soltar_rebate(aliado)
+
+
 func acao(tipo: String, i: int = 0) -> void:
 	if not ativa or _fim:
 		return
@@ -405,6 +427,8 @@ func acao(tipo: String, i: int = 0) -> void:
 			if i < habs.size():
 				_tentar_golpe(k, habs[i], "hab_%d" % i, false)
 		"especial":
+			if _golpes_lote.repetir(k, k.f.especial()):
+				return
 			if k.f.carga >= k.f.carga_max:
 				_tentar_golpe(k, k.f.especial(), "especial", true)
 			else:
@@ -466,6 +490,8 @@ func _sem_folego(k: Comb) -> void:
 # golpes
 # =====================================================================
 func _tipo(g: Dictionary) -> String:
+	if g.has("campo"):
+		return g["vfx"]["tipo"]
 	var ofensivo := false
 	for p in g.get("passos", []):
 		if p["t"] in PASSOS_OFENSIVOS:
@@ -482,6 +508,10 @@ func _tipo(g: Dictionary) -> String:
 
 
 func _tentar_golpe(k: Comb, g: Dictionary, chave: String, esp: bool) -> bool:
+	if _golpes_lote.repetir(k, g):
+		return true
+	if _golpes_lote.trava_movimento(k):
+		return false
 	if not (k.estado == "livre" or k.estado == "recupera"):
 		return false
 	if k.cds.get(chave, 0.0) > 0.0:
@@ -495,6 +525,7 @@ func _tentar_golpe(k: Comb, g: Dictionary, chave: String, esp: bool) -> bool:
 	if k.lado == "selvagem" and chave != "basico":
 		k.cds[chave] *= 1.4
 	k.golpe = g
+	k.soltou_rebate = false
 	k.golpe_esp = esp
 	k.acertou = false
 	var alvo := oponente(k)
@@ -524,7 +555,7 @@ func _tentar_golpe(k: Comb, g: Dictionary, chave: String, esp: bool) -> bool:
 
 func _alcance(tipo: String) -> float:
 	var al: Dictionary = c("alcance", {})
-	return float(al.get(tipo, 90))
+	return 150.0 if tipo == "cone" else float(al.get(tipo, 90))
 
 
 func _disparar(k: Comb) -> void:
@@ -538,6 +569,14 @@ func _disparar(k: Comb) -> void:
 	k.estado = "ativo"
 	k.t = 0.18
 	k.a.set_meta("anim_unica", "attack")
+	if g.has("campo") and tipo != "projetil" and g["campo"] != "raio":
+		_golpes_lote.disparar(k)
+		if k.soltou_rebate:
+			_golpes_lote.soltar_rebate(k)
+		if k.golpe_esp:
+			k.f.carga = 0
+			w.tremer(0.6)
+		return
 	match tipo:
 		"proprio":
 			_aplicar(k, k, g)
@@ -594,53 +633,83 @@ var _raios: Array = []
 var _aneis: Array = []
 
 
-func _atirar(k: Comb) -> void:
+func _atirar(k: Comb, dir := Vector2.ZERO, origem := Vector2.INF, destino := Vector2.INF,
+		golpe: Dictionary = {}, especial = null, cor := Color.TRANSPARENT, alcance := 0.0,
+		grupo: Dictionary = {}, limite := 0) -> void:
 	var p := Actor.new()
-	p.setup(_tex_bolinha(_cor_elem(k)), 34.0)
-	p.position = k.a.position + k.olhar * 30.0
+	var d := k.olhar if dir == Vector2.ZERO else dir
+	var cor_golpe := _cor_elem(k) if cor == Color.TRANSPARENT else cor
+	var partida := k.a.position if origem == Vector2.INF else origem
+	p.setup(_tex_bolinha(cor_golpe), 34.0)
+	p.position = partida + d * 30.0
 	p.sprite.position.y -= 26.0
 	if p.sombra:
 		p.sombra.visible = false
 	w.mundo.add_child(p)
-	_proj.append({"a": p, "de": k, "dir": k.olhar, "vel": 520.0, "resta": _alcance("projetil")})
+	_proj.append({"a": p, "de": k, "dir": d, "vel": 520.0,
+		"resta": _alcance("projetil") if alcance <= 0.0 else alcance,
+		"golpe": k.golpe if golpe.is_empty() else golpe, "esp": k.golpe_esp if especial == null else especial,
+		"leve": not k.golpe_esp, "cor": cor_golpe, "destino": destino, "grupo": grupo, "limite": limite,
+		"inicio": p.position, "curva": 0.0})
 
 
 func _projeteis(dt: float) -> void:
 	for pr in _proj.duplicate():
 		var a: Actor = pr["a"]
-		var passo: Vector2 = pr["dir"] * pr["vel"] * dt
-		a.position += passo
-		pr["resta"] -= passo.length()
 		var k: Comb = pr["de"]
 		var alvo := oponente(k)
-		var bate := alvo.a.position.distance_to(a.position) < 46.0
-		if bate:
-			_acertar(k, alvo)
-		if bate or pr["resta"] <= 0.0 or not w.livre(a.position):
+		if _fim or k.f.vida <= 0 or (k != aliado and k != selvagem):
+			_proj.erase(pr)
+			a.queue_free()
+			continue
+		var antes := a.position
+		var destino: Vector2 = pr["destino"]
+		if destino == Vector2.INF:
+			a.position += (pr["dir"] as Vector2) * float(pr["vel"]) * dt
+		else:
+			var inicio: Vector2 = pr["inicio"]
+			var distancia := maxf(24.0, inicio.distance_to(destino))
+			pr["curva"] = minf(1.0, float(pr["curva"]) + dt * float(pr["vel"]) / (distancia * 1.45))
+			var curva: float = pr["curva"]
+			var controle := inicio + (pr["dir"] as Vector2) * distancia * 0.85
+			a.position = inicio.lerp(controle, curva).lerp(controle.lerp(destino, curva), curva)
+		pr["resta"] -= a.position.distance_to(antes)
+		var bloqueado := _golpes_lote.capturar_projetil(alvo, pr, antes, a.position)
+		var bate := not bloqueado and a.position.distance_to(alvo.a.position) < 46.0
+		var grupo: Dictionary = pr["grupo"]
+		if bate and (pr["limite"] == 0 or int(grupo.get("acertos", 0)) < int(pr["limite"])):
+			if _acertar(k, alvo, pr["golpe"], pr["esp"], antes.direction_to(a.position), 0, pr["golpe"].has("campo")) and pr["limite"] > 0:
+				grupo["acertos"] = int(grupo.get("acertos", 0)) + 1
+		if bloqueado or bate or pr["resta"] <= 0.0 or pr["curva"] >= 1.0 or not w.livre(a.position):
 			_proj.erase(pr)
 			a.queue_free()
 
 
 ## O golpe encostou no alvo: esquiva, escudo, imunidade ou efeito.
-func _acertar(k: Comb, alvo: Comb) -> void:
+func _acertar(k: Comb, alvo: Comb, golpe: Dictionary = {}, especial = null,
+		dir := Vector2.ZERO, extra := 0, personalizado := false) -> bool:
 	if alvo.estado == "caido":
-		return
+		return false
 	if alvo.invul > 0.0:
 		_flutuante(alvo.a, "Esquiva perfeita!" if alvo.lado == "aliado" else "Esquivou", Color("8ff0ff"))
-		return
+		return false
 	if alvo.f.escudo > 0:
 		alvo.f.escudo = 0
 		_flutuante(alvo.a, "Bloqueou!", Color("8ff0ff"))
-		return
-	_aplicar(k, alvo, k.golpe)
-	if not k.golpe_esp:
+		return false
+	var g := k.golpe if golpe.is_empty() else golpe
+	var rebate := _golpes_lote.reducao_rebate(alvo, k)
+	_aplicar(k, alvo, g, extra, rebate)
+	_golpes_lote.eco(k, alvo, g)
+	if not (k.golpe_esp if especial == null else especial):
 		k.f.carga = mini(k.f.carga_max, k.f.carga + 1)
-	# reação
-	alvo.empurrao = k.olhar * 260.0
+	if not (personalizado and chefe and alvo == selvagem):
+		alvo.empurrao = (k.olhar if dir == Vector2.ZERO else dir) * 260.0
 	_brilho(alvo.a, Color(2.2, 2.2, 2.2))
 	if alvo.lado == "aliado":
 		w.tremer(0.35)
 	_checar_fim()
+	return true
 
 
 func _cor_elem(k: Comb) -> Color:
@@ -651,9 +720,12 @@ func _cor_elem(k: Comb) -> Color:
 # =====================================================================
 # efeitos das fichas (sem D6)
 # =====================================================================
-func _aplicar(k: Comb, alvo: Comb, g: Dictionary) -> void:
+func _aplicar(k: Comb, alvo: Comb, g: Dictionary, extra := 0, rebate := 0) -> void:
 	var f := k.f
-	for p in g.get("passos", []):
+	var passos: Array = g.get("passos", [])
+	if g.get("campo") in ["tomada", "rebate", "sifao"]:
+		passos = [{"t": "ataque"}]
+	for p in passos:
 		match p["t"]:
 			"ataque":
 				var ign := int(p.get("ignora_def", 0))
@@ -663,11 +735,11 @@ func _aplicar(k: Comb, alvo: Comb, g: Dictionary) -> void:
 					dv = mini(dv, maxi(0, f.ataque_atual() - 1))
 				var dano := maxi(int(c("dano_minimo", 0)), f.ataque_atual() - dv) + int(p.get("dano_extra", 0))
 				f.buff_atq_prox = 0
-				_dano(alvo, dano)
+				_dano(alvo, maxi(0, dano + extra - rebate))
 			"direto":
-				_dano(alvo, int(p.get("dano", 1)))
+				_dano(alvo, maxi(0, int(p.get("dano", 1)) - rebate))
 			"perda_vida":
-				_dano(alvo, int(p.get("valor", 1)), true)
+				_dano(alvo, maxi(0, int(p.get("valor", 1)) - rebate), true)
 			"quebra_def":
 				var antes := alvo.f.quebra_def
 				alvo.f.quebra_def = mini(int(p.get("max", 99)), alvo.f.quebra_def + int(p.get("valor", 1)))
@@ -752,7 +824,7 @@ func _curar(k: Comb, v: int) -> void:
 # =====================================================================
 func _ia_selvagem(dt: float) -> void:
 	var k := selvagem
-	if not (k.estado == "livre"):
+	if k.estado != "livre" or _golpes_lote.trava_movimento(k):
 		k.a.andando = false
 		return
 	var alvo := aliado
@@ -811,6 +883,14 @@ func _forma_golpe(n: Node2D, p: Vector2, olhar: Vector2, tipo: String, cor: Colo
 		"area", "proprio":
 			n.draw_circle(p, _alcance("area"), Color(cor, alpha * 0.55))
 			n.draw_arc(p, _alcance("area"), 0, TAU, 48, Color(cor, 0.9), 4)
+		"cone":
+			var L := _alcance(tipo)
+			var pontos := PackedVector2Array([p])
+			for i in 13:
+				pontos.append(p + olhar.rotated(lerpf(-0.8, 0.8, i / 12.0)) * L)
+			n.draw_colored_polygon(pontos, Color(cor, alpha * 0.55))
+			pontos.append(p)
+			n.draw_polyline(pontos, Color(cor, 0.9), 4)
 		"investida", "feixe", "projetil":
 			var L := _alcance(tipo)
 			var lado := Vector2(-olhar.y, olhar.x) * 40.0
@@ -1230,6 +1310,7 @@ func _desenhar_chao() -> void:
 		var m := mouse_mundo()
 		if m != Vector2.INF:
 			_decal.draw_arc(m, 22.0, 0, TAU, 24, Color(1, 1, 1, 0.7), 3.0)
+	_golpes_lote.desenhar(_decal)
 	# limite da arena
 	var r := float(c("raio_arena", 480))
 	_decal.draw_arc(centro, r, 0, TAU, 96, Color(1, 0.85, 0.3, 0.55), 5)
@@ -1457,7 +1538,11 @@ func _montar_botoes(raiz: Control) -> void:
 	for d in defs:
 		var b := UIKit.botao(("%s" if toque else "%s  [" + d[3] + "]") % d[0], 17, Vector2(250, 50 if toque else 40))
 		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(acao.bind(d[1], d[2]))
+		if golpe_do_botao(d[1], d[2]).get("campo") == "rebate":
+			b.button_down.connect(acao.bind(d[1], d[2]))
+			b.button_up.connect(_soltar_rebate)
+		else:
+			b.pressed.connect(acao.bind(d[1], d[2]))
 		col.add_child(b)
 		_h["botoes"].append({"b": b, "tipo": d[1], "i": d[2], "rot": b.text})
 	var linha := UIKit.hbox(8)
@@ -1507,7 +1592,10 @@ func _atualizar_hud(dt: float) -> void:
 		var b: Button = bd["b"]
 		var chave: String = "basico" if bd["tipo"] == "basico" else ("hab_%d" % bd["i"] if bd["tipo"] == "hab" else "especial")
 		var cd: float = aliado.cds.get(chave, 0.0)
-		if bd["tipo"] == "especial":
+		if golpe_em_continuacao(bd["tipo"], bd["i"]):
+			b.modulate = Color(1.3, 1.15, 0.6)
+			b.text = "%s  ↻" % bd["rot"]
+		elif bd["tipo"] == "especial":
 			var pronto := aliado.f.carga >= aliado.f.carga_max
 			b.modulate = Color(1.3, 1.15, 0.6) if pronto else Color(1, 1, 1, 0.55)
 			b.text = bd["rot"] if pronto else "%s  %d/%d" % [bd["rot"], aliado.f.carga, aliado.f.carga_max]
