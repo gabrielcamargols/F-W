@@ -337,7 +337,7 @@ func _input(e: InputEvent) -> void:
 		return
 	if mira_mouse and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		var sob := get_viewport().gui_get_hovered_control()
-		if sob != null and sob.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+		if (sob != null and sob.mouse_filter != Control.MOUSE_FILTER_IGNORE) or (hud_toque and hud_toque.ocupa(e.position)):
 			return  # clique num botão do HUD
 		acao("basico")
 	elif mira_mouse and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
@@ -546,7 +546,7 @@ func _tentar_golpe(k: Comb, g: Dictionary, chave: String, esp: bool) -> bool:
 		if tutorial and not _tut_esquiva_feita:
 			_tut_pausa = true
 			Engine.time_scale = 0.3
-			_dica("ESQUIVE AGORA! %s" % ("Clique direito ou Espaço" if mira_mouse else ("Toque em ESQUIVA" if Game.toque() else "Espaço ou K")), 30.0, Color("ff8d8d"))
+			_dica("Esquive agora!  %s" % ("Clique direito ou Espaço" if mira_mouse else ("Toque em ESQUIVA" if Game.toque() else "Espaço ou K")), 30.0, Color("ff8d8d"))
 	else:
 		k.t = float(c("preparo_aliado_s", 0.12))
 	_mensagem_golpe(k, g, esp)
@@ -983,7 +983,7 @@ func _entrar(id: String, box: Control) -> void:
 func _reconstruir_hud_aliado() -> void:
 	var raiz: Control = hud.get_node("Raiz")
 	(_h["aliado"]["painel"] as Control).queue_free()
-	_h["aliado"] = _painel_lutador(raiz, aliado, Vector2(24, 20), true)
+	_h["aliado"] = _painel_lutador(raiz, aliado, Vector2(33, 33), true)
 	if hud_toque:
 		hud_toque.queue_redraw()
 	for bd in _h.get("botoes", []):
@@ -1035,27 +1035,51 @@ func _terminar(venceu: bool) -> void:
 
 
 func _mostrar_convite() -> void:
-	var box := UIKit.hbox(12)
+	# bandeja de Cartinhas pós-vitória, no padrão do HUD
+	var box := PanelContainer.new()
 	box.name = "Convite"
+	var st := HudFW.painel(Vector4(10, 10, 10, 10))
+	st.set_content_margin_all(10)
+	box.add_theme_stylebox_override("panel", st)
+	box.draw.connect(func(): HudFW.filete(box, Rect2(Vector2.ZERO, box.size), 10))
+	var v := UIKit.vbox(8)
+	box.add_child(v)
 	var nome := selvagem.f.nome
-	box.add_child(UIKit.label("Lançar Cartinha em %s:" % nome, 20, UIKit.MARFIM))
+	var tit := UIKit.hbox(7)
+	v.add_child(tit)
+	var ic := UIKit.imagem(HudFW.icone("card"), Vector2(20, 20))
+	ic.modulate = HudFW.CARGA
+	tit.add_child(ic)
+	tit.add_child(HudFW.label("Cartinhas Faun · %s foi derrotado" % nome, 16, HudFW.CREME))
+	var h := UIKit.hbox(8)
+	v.add_child(h)
 	var primeiro: Button = null
 	for o in Captura.opcoes(float(dados_selvagem.get("vinculo", 0.0)), true):
-		var b := UIKit.botao("%s\n%s" % [o["rotulo"], o["sub"]], 16, Vector2(150, 64))
+		var b := Button.new()
 		b.name = "Convite_" + String(o["chave"])
-		b.icon = GameData.tex(o["arte"])
-		b.expand_icon = true
-		b.add_theme_constant_override("icon_max_width", 30)
+		b.text = "%s\n%s" % [o["rotulo"], o["sub"]]
+		b.icon = HudFW.icone("card")
+		b.custom_minimum_size = Vector2(148, 56)
+		b.focus_mode = Control.FOCUS_ALL
+		HudFW.estilizar_botao(b, 8, 14)
+		b.add_theme_color_override("icon_normal_color", o["cor"])
+		b.add_theme_color_override("icon_hover_color", o["cor"])
+		b.add_theme_color_override("icon_pressed_color", o["cor"])
+		b.add_theme_color_override("icon_focus_color", o["cor"])
+		b.add_theme_constant_override("icon_max_width", 22)
+		if o.get("fraco", false):
+			b.add_theme_color_override("font_color", HudFW.SUAVE)
 		b.pressed.connect(_convidar.bind(String(o["chave"])))
-		box.add_child(b)
+		h.add_child(b)
 		if primeiro == null:
 			primeiro = b
-	var b2 := UIKit.botao("Deixar ir" if not chefe else "Seguir em frente", 18, Vector2(170, 64))
-	box.add_child(b2)
+	var b2 := HudFW.botao_util("Deixar ir" if not chefe else "Seguir", "door", 56)
+	b2.name = "ConviteSair"
+	h.add_child(b2)
 	hud.get_node("Raiz").add_child(box)
 	box.reset_size()
-	box.position = Vector2(640 - box.size.x / 2.0, 440 if Game.toque() else 560)
-	if primeiro:
+	box.position = Vector2(640 - box.size.x / 2.0, 430 if Game.toque() else 520)
+	if primeiro and not Game.toque():
 		primeiro.grab_focus()
 	_h["convite"] = box
 	b2.pressed.connect(func():
@@ -1101,7 +1125,7 @@ func _menu_carta(derrotado: bool) -> void:
 		if Game.total_cartas() <= 0:
 			_mensagem("Sem Cartinhas Faun na pasta.", Color("ff8d8d"))
 		return
-	var sel := SeletorItens.abrir(self, "Lançar Cartinha em %s" % selvagem.f.nome, Captura.opcoes(float(dados_selvagem.get("vinculo", 0.0)), derrotado), float(Game.regra("camera_lenta_menu", 0.25)))
+	var sel := SeletorItens.abrir(self, "Cartinhas Faun · %s" % selvagem.f.nome, Captura.opcoes(float(dados_selvagem.get("vinculo", 0.0)), derrotado), float(Game.regra("camera_lenta_menu", 0.25)))
 	var item: String = await sel.escolhido
 	if item == "" or _fim or not ativa:
 		return
@@ -1150,17 +1174,17 @@ func _menu_itens() -> void:
 	var cat: Dictionary = GameData.cfg("itens", {})
 	var ops: Array = []
 	if Game.qtd("kit") > 0:
-		ops.append({"chave": "kit", "rotulo": "Kit de Cuidados (%d)" % Game.qtd("kit"), "sub": "+%d Vida e limpa" % int(Game.regra("kit_cura", 4)), "arte": cat["kit"]["arte"]})
+		ops.append({"chave": "kit", "rotulo": "Kit de Cuidados (%d)" % Game.qtd("kit"), "sub": "+%d Vida" % int(Game.regra("kit_cura", 4)), "icone": "kit", "cor": Color.WHITE})
 	if Game.qtd("maleta") > 0:
-		ops.append({"chave": "maleta", "rotulo": "Maleta do Dr. Felps", "sub": "%d suprimentos" % Game.maleta_cargas, "arte": cat["maleta"]["arte"], "ativo": Game.maleta_cargas > 0})
+		ops.append({"chave": "maleta", "rotulo": "Maleta do Dr. Felps", "sub": "%d/3" % Game.maleta_cargas, "arte": cat["maleta"]["arte"], "ativo": Game.maleta_cargas > 0})
 	if Game.qtd("fragmento") > 0:
 		var alvo := _hab_mais_lenta()
-		ops.append({"chave": "fragmento", "rotulo": "Fragmento (%d)" % Game.qtd("fragmento"), "sub": ("adianta: " + alvo["nome"]) if not alvo.is_empty() else "nada recarregando", "arte": cat["fragmento"]["arte"], "ativo": not alvo.is_empty()})
+		ops.append({"chave": "fragmento", "rotulo": "Fragmento (%d)" % Game.qtd("fragmento"), "sub": alvo["nome"] if not alvo.is_empty() else "nada recarregando", "icone": "bolt", "cor": HudFW.CARGA, "ativo": not alvo.is_empty()})
 	if ops.is_empty():
 		_mensagem("Nenhum item de batalha na mochila.", Color("9fd8ff"))
 		return
 	var lento := float(Game.regra("camera_lenta_menu", 0.25))
-	var sel := SeletorItens.abrir(self, "Usar item em %s" % aliado.f.nome, ops, lento)
+	var sel := SeletorItens.abrir(self, "Itens · %s" % aliado.f.nome, ops, lento)
 	var it: String = await sel.escolhido
 	if it == "" or _fim:
 		return
@@ -1171,8 +1195,8 @@ func _menu_itens() -> void:
 			_limpar_condicao(aliado)
 		"maleta":
 			var s2 := SeletorItens.abrir(self, "Maleta de Campo: qual tratamento?", [
-				{"chave": "cura", "rotulo": "Curar", "sub": "+%d Vida" % int(Game.regra("maleta_cura", 3))},
-				{"chave": "limpa", "rotulo": "Remover condição", "sub": "defesa quebrada etc."}], lento)
+				{"chave": "cura", "rotulo": "Curar", "sub": "+%d Vida" % int(Game.regra("maleta_cura", 3)), "icone": "heart", "cor": HudFW.VIDA},
+				{"chave": "limpa", "rotulo": "Remover condição", "sub": "limpa", "icone": "shield", "cor": HudFW.ESQUIVA}], lento)
 			var tr: String = await s2.escolhido
 			if tr == "" or _fim or Game.maleta_cargas <= 0:
 				return
@@ -1400,10 +1424,19 @@ func _mensagem(txt: String, cor: Color, tam := 24) -> void:
 func _dica(txt: String, dur: float, cor := Color("ffe9a8")) -> void:
 	if hud == null or not _h.has("dica"):
 		return
-	var p: PanelContainer = _h["dica"]
-	var l: RichTextLabel = p.get_node("T")
-	l.text = "[center]%s[/center]" % txt
-	l.add_theme_color_override("default_color", cor)
+	var alerta := cor.r > 0.9 and cor.g < 0.7
+	var p: PanelContainer = _h["alerta"] if alerta else _h["dica"]
+	(_h["dica"] as Control).visible = false
+	(_h["alerta"] as Control).visible = false
+	if alerta:
+		var la: Label = p.find_child("T", true, false)
+		la.text = txt
+		p.reset_size()
+		p.position = Vector2(640 - p.size.x / 2.0, 244)
+	else:
+		var l: RichTextLabel = p.get_node("T")
+		l.text = "[center]%s[/center]" % txt
+		l.add_theme_color_override("default_color", HudFW.CREME if cor == Color("ffe9a8") else cor)
 	p.visible = true
 	p.modulate.a = 1.0
 	if p.has_meta("tw"):
@@ -1436,8 +1469,8 @@ func _montar_hud() -> void:
 	raiz.size = Vector2(1280, 720)
 	raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(raiz)
-	_h["aliado"] = _painel_lutador(raiz, aliado, Vector2(24, 20), true)
-	_h["selvagem"] = _painel_lutador(raiz, selvagem, Vector2(1280 - 24 - 400, 20), false)
+	_h["aliado"] = _painel_lutador(raiz, aliado, Vector2(33, 33), true)
+	_h["selvagem"] = _painel_lutador(raiz, selvagem, Vector2(0, 33), false)
 	var msg := UIKit.label("", 24, UIKit.DOURADO, true)
 	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	msg.add_theme_constant_override("outline_size", 8)
@@ -1448,12 +1481,11 @@ func _montar_hud() -> void:
 	raiz.add_child(msg)
 	_h["msg"] = msg
 	var dp := PanelContainer.new()
-	var dst := UIKit.painel_jogo(UIKit.DOURADO)
+	var dst := HudFW.painel(Vector4(10, 10, 10, 10))
 	dst.content_margin_left = 18
 	dst.content_margin_right = 18
-	dst.content_margin_top = 10
-	dst.content_margin_bottom = 10
 	dp.add_theme_stylebox_override("panel", dst)
+	dp.draw.connect(func(): HudFW.filete(dp, Rect2(Vector2.ZERO, dp.size), 10))
 	dp.position = Vector2(250, 205)
 	dp.custom_minimum_size = Vector2(720, 0)
 	dp.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1465,111 +1497,94 @@ func _montar_hud() -> void:
 	dp.visible = false
 	raiz.add_child(dp)
 	_h["dica"] = dp
+	# alerta (pílula salmão com o ícone de esquiva), como na referência
+	var al := PanelContainer.new()
+	var ast := HudFW.painel(Vector4(9, 9, 9, 9), Color("492b26"))
+	ast.content_margin_top = 7
+	ast.content_margin_bottom = 7
+	ast.content_margin_left = 12
+	ast.content_margin_right = 14
+	al.add_theme_stylebox_override("panel", ast)
+	al.draw.connect(func(): HudFW.filete(al, Rect2(Vector2.ZERO, al.size), 9, Color("eb8e7f")))
+	al.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ah := UIKit.hbox(7)
+	al.add_child(ah)
+	var ai := UIKit.imagem(HudFW.icone("dodge"), Vector2(18, 18))
+	ai.modulate = HudFW.PERIGO
+	ah.add_child(ai)
+	var at := HudFW.label("", 15, HudFW.PERIGO)
+	at.name = "T"
+	ah.add_child(at)
+	al.visible = false
+	raiz.add_child(al)
+	_h["alerta"] = al
 	_montar_botoes(raiz)
 	raiz.modulate.a = 0.0
 	raiz.create_tween().tween_property(raiz, "modulate:a", 1.0, 0.3)
 
 
 func _painel_lutador(raiz: Control, k: Comb, pos: Vector2, com_est: bool) -> Dictionary:
-	var cor: Color = _cor_elem(k)
+	# leitura de status no padrão do HUD (referência HTML): elemento · nome · nível, Vida, Carga, ATQ/DEF
+	var larg := 298.0 if com_est else 275.0
 	var p := PanelContainer.new()
-	var st := UIKit.painel_jogo(cor)
-	st.content_margin_left = 16
-	st.content_margin_right = 16
-	st.content_margin_top = 8
-	st.content_margin_bottom = 10
-	p.add_theme_stylebox_override("panel", st)
-	p.position = pos
-	p.custom_minimum_size = Vector2(400, 0)
+	p.add_theme_stylebox_override("panel", HudFW.painel())
+	p.position = pos if com_est else Vector2(1280 - 33 - larg, pos.y)
+	p.custom_minimum_size = Vector2(larg, 0)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.draw.connect(func(): HudFW.filete(p, Rect2(Vector2.ZERO, p.size), 14))
 	raiz.add_child(p)
-	var v := UIKit.vbox(5)
+	var v := UIKit.vbox(3)
 	p.add_child(v)
-	var topo := UIKit.hbox(10)
+	var topo := UIKit.hbox(6)
 	v.add_child(topo)
-	topo.add_child(UIKit.selo_elemento(k.f.elemento, 24))
-	topo.add_child(UIKit.label("%s  Nv %d" % [k.f.nome, k.f.nivel], 22, Color.WHITE))
-	var vida := _barra(v, Color("4cd964"), 20)
-	var est: Array = _barra(v, Color("f2c230"), 9) if com_est else []
-	var carga := UIKit.label("", 15, Color("c9a7ff"))
-	v.add_child(carga)
-	return {"vida": vida, "est": est, "carga": carga, "painel": p}
-
-
-func _barra(pai: Control, cor: Color, alt: int) -> Array:
-	var fundo := Panel.new()
-	fundo.custom_minimum_size = Vector2(368, alt)
-	fundo.add_theme_stylebox_override("panel", UIKit.estilo(Color(0, 0, 0, 0.55), Color(1, 1, 1, 0.15), 4, 1))
-	pai.add_child(fundo)
-	var cheio := ColorRect.new()
-	cheio.color = cor
-	cheio.position = Vector2(2, 2)
-	cheio.size = Vector2(364, alt - 4)
-	fundo.add_child(cheio)
-	var txt := UIKit.label("", maxi(11, alt - 4), Color.WHITE, true)
-	txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	txt.size = Vector2(368, alt)
-	txt.position = Vector2(0, -1)
-	fundo.add_child(txt if alt >= 16 else Control.new())
-	return [cheio, txt]
+	var el := UIKit.imagem(HudFW.icone_elemento(k.f.elemento), Vector2(17, 17))
+	topo.add_child(el)
+	topo.add_child(HudFW.label(String(GameData.elemento(k.f.elemento)["nome"]), 11, HudFW.CARGA))
+	var nm := HudFW.label(k.f.nome, 21, HudFW.CREME)
+	nm.add_theme_constant_override("outline_size", 0)
+	topo.add_child(nm)
+	var esp := Control.new()
+	esp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	esp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	topo.add_child(esp)
+	var nv := HudFW.label("Nv %d" % k.f.nivel, 12, HudFW.SUAVE)
+	topo.add_child(nv)
+	var linhas := {}
+	for m in [["vida", "heart", HudFW.VIDA], ["carga", "bolt", HudFW.CARGA]]:
+		var h := UIKit.hbox(7)
+		v.add_child(h)
+		h.add_child(UIKit.imagem(HudFW.icone(m[1]), Vector2(14, 14)))
+		(h.get_child(0) as TextureRect).modulate = m[2]
+		var cheio := HudFW.medidor(h, m[2], larg - 100.0, 8.0)
+		var t := HudFW.label("", 12, HudFW.CREME)
+		t.custom_minimum_size = Vector2(42, 0)
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		h.add_child(t)
+		linhas[m[0]] = [cheio, t]
+	var at := HudFW.label("", 11, HudFW.SUAVE)
+	at.add_theme_constant_override("line_spacing", 0)
+	var mar := MarginContainer.new()
+	mar.add_theme_constant_override("margin_left", 22)
+	mar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mar.add_child(at)
+	v.add_child(mar)
+	return {"vida": linhas["vida"], "carga_m": linhas["carga"], "carga": at, "est": [], "painel": p}
 
 
 func _montar_botoes(raiz: Control) -> void:
-	var toque: bool = Game.toque()
-	if toque and hud_toque:
+	# mesmo HUD para toque e mouse (referência Faun_World_HUD.html)
+	if hud_toque:
 		hud_toque.reconstruir()
 		return
-	if toque:
-		hud_toque = HudToqueBatalha.new()
-		hud_toque.bt = self
-		raiz.add_child(hud_toque)
-		return
-	var habs := aliado.f.habilidades()
-	var defs := [
-		["Ataque", "basico", 0, "J"],
-	]
-	for i in habs.size():
-		defs.append([String(habs[i]["nome"]), "hab", i, str(i + 1)])
-	defs.append(["★ " + String(aliado.f.especial()["nome"]), "especial", 0, "Q"])
-	var col := UIKit.vbox(8)
-	col.position = Vector2(1280 - 24 - 250, 300 if toque else 312)
-	raiz.add_child(col)
+	hud_toque = HudToqueBatalha.new()
+	hud_toque.bt = self
+	raiz.add_child(hud_toque)
 	_h["botoes"] = []
-	for d in defs:
-		var b := UIKit.botao(("%s" if toque else "%s  [" + d[3] + "]") % d[0], 17, Vector2(250, 50 if toque else 40))
-		b.focus_mode = Control.FOCUS_NONE
-		if golpe_do_botao(d[1], d[2]).get("campo") == "rebate":
-			b.button_down.connect(acao.bind(d[1], d[2]))
-			b.button_up.connect(_soltar_rebate)
-		else:
-			b.pressed.connect(acao.bind(d[1], d[2]))
-		col.add_child(b)
-		_h["botoes"].append({"b": b, "tipo": d[1], "i": d[2], "rot": b.text})
-	var linha := UIKit.hbox(8)
-	col.add_child(linha)
-	var esq := UIKit.botao("Esquivar" if toque else "Esquivar [K]", 17, Vector2(121, 50 if toque else 40))
-	esq.focus_mode = Control.FOCUS_NONE
-	esq.pressed.connect(acao.bind("esquiva", 0))
-	linha.add_child(esq)
-	var itens := UIKit.botao("Itens" if toque else "Itens [R]", 17, Vector2(121, 50 if toque else 40))
-	itens.focus_mode = Control.FOCUS_NONE
-	itens.pressed.connect(acao.bind("itens", 0))
-	linha.add_child(itens)
-	var carta := UIKit.botao("Cartinha [C]", 17, Vector2(250, 40))
-	carta.name = "BotaoCarta"
-	carta.focus_mode = Control.FOCUS_NONE
-	carta.icon = GameData.tex("res://assets/itens/carta_azul.png")
-	carta.expand_icon = true
-	carta.add_theme_constant_override("icon_max_width", 22)
-	carta.pressed.connect(acao.bind("carta", 0))
-	col.add_child(carta)
-	var fug := UIKit.botao("Fugir" if toque else "Fugir [X]", 15, Vector2(250, 36))
-	fug.focus_mode = Control.FOCUS_NONE
-	fug.pressed.connect(acao.bind("fugir", 0))
-	col.add_child(fug)
-	if not toque:
-		var dica := UIKit.label("WASD move o Faun · mouse mira · clique esquerdo (ou J) ataca · 1-3 habilidades · Q especial · clique direito/Espaço esquiva · R itens · C cartinha", 15, UIKit.TEXTO_SUAVE, true)
-		dica.position = Vector2(24, 690)
+	if not Game.toque():
+		var dica := HudFW.label("WASD move · mouse mira · clique (J) ataca · 1-3 habilidades · Q especial · clique direito/Espaço esquiva · R itens · C cartinhas", 13, HudFW.SUAVE)
+		dica.add_theme_constant_override("outline_size", 4)
+		dica.add_theme_color_override("font_outline_color", Color(HudFW.TINTA, 0.9))
+		dica.position = Vector2(33, 694)
 		raiz.add_child(dica)
 
 
@@ -1578,14 +1593,18 @@ func _atualizar_hud(dt: float) -> void:
 		var k: Comb = aliado if lado == "aliado" else selvagem
 		var h: Dictionary = _h[lado]
 		var fr := clampf(float(k.f.vida) / maxf(1.0, k.f.vida_max), 0, 1)
-		var bv: ColorRect = h["vida"][0]
-		bv.size.x = lerpf(bv.size.x, 364.0 * fr, clampf(dt * 10.0, 0, 1))
-		bv.color = Color("4cd964") if fr > 0.5 else (Color("f2c230") if fr > 0.25 else Color("ff5a5a"))
+		var bv: Panel = h["vida"][0]
+		var tot: float = (bv.get_parent() as Control).size.x
+		bv.size.x = lerpf(bv.size.x, tot * fr, clampf(dt * 10.0, 0, 1))
+		bv.visible = bv.size.x > 3.0
+		var sv := bv.get_theme_stylebox("panel") as StyleBoxFlat
+		sv.bg_color = HudFW.VIDA if fr > 0.25 else HudFW.PERIGO
 		(h["vida"][1] as Label).text = "%d/%d" % [k.f.vida, k.f.vida_max]
-		if not h["est"].is_empty():
-			var be: ColorRect = h["est"][0]
-			be.size.x = 364.0 * k.est / k.est_max
-		(h["carga"] as Label).text = "Atq %d · Def %d · Carga %d/%d%s" % [k.f.ataque_atual(), k.f.defesa(), k.f.carga, k.f.carga_max, "  · ESPECIAL PRONTO" if k.f.carga >= k.f.carga_max else ""]
+		var bc: Panel = h["carga_m"][0]
+		bc.size.x = tot * clampf(float(k.f.carga) / maxf(1.0, k.f.carga_max), 0, 1)
+		bc.visible = k.f.carga > 0
+		(h["carga_m"][1] as Label).text = "%d/%d" % [k.f.carga, k.f.carga_max]
+		(h["carga"] as Label).text = "ATQ %d · DEF %d%s" % [k.f.ataque_atual(), k.f.defesa(), "  · ESPECIAL PRONTO" if k.f.carga >= k.f.carga_max else ""]
 	if hud_toque:
 		hud_toque.queue_redraw()
 	for bd in _h.get("botoes", []):

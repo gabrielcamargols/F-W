@@ -114,6 +114,7 @@ func _ready() -> void:
 	itens_mapa.name = "ItensMapa"
 	add_child(itens_mapa)
 	itens_mapa.setup(self)
+	_posicionar_util()
 	set_meta("tempo_carga", Time.get_ticks_msec() - _t0)
 	print("CARGA total ms=", Time.get_ticks_msec() - _t0)
 	if "--debug-area" in OS.get_cmdline_user_args():
@@ -1264,14 +1265,15 @@ func _montar_minimapa() -> void:
 	_mini_tex = ImageTexture.create_from_image(img)
 	var painel := PanelContainer.new()
 	painel.name = "Minimapa"
-	var st := UIKit.estilo(Color(0.05, 0.12, 0.24, 0.92), Color("3fb6e8"), 10, 3)
+	var st := HudFW.painel(Vector4(10, 10, 10, 10))
 	st.set_content_margin_all(5)
 	painel.add_theme_stylebox_override("panel", st)
-	painel.position = Vector2(1080, 74)
+	painel.position = Vector2(1280 - 33 - 190, 85)
 	painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.get_child(0).add_child(painel)
 	minimapa = Control.new()
 	minimapa.custom_minimum_size = Vector2(180, 180)
+	painel.draw.connect(func(): HudFW.filete(painel, Rect2(Vector2.ZERO, painel.size), 10))
 	minimapa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	painel.add_child(minimapa)
 	minimapa.draw.connect(_desenhar_minimapa)

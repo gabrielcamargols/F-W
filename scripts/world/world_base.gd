@@ -20,6 +20,7 @@ var altura_parceiro := 80.0
 var _rastro: Array = []
 var _prompt: Label
 var _obj_painel: PanelContainer
+var _util_mapa: HBoxContainer
 var _tab: PanelContainer
 var _tab_nome: Label
 var _tab_icone: TextureRect
@@ -49,10 +50,19 @@ func _preparar_mundo(fundo: Texture2D) -> void:
 	_hud = CanvasLayer.new()
 	_hud.layer = 5
 	add_child(_hud)
-	_prompt = UIKit.label("", 17, Color.WHITE, true)
+	_prompt = HudFW.label("", 15, HudFW.CREME)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt.size = Vector2(320, 30)
-	_prompt.add_theme_stylebox_override("normal", UIKit.estilo(Color(0.05, 0.1, 0.2, 0.85), UIKit.DOURADO, 8, 2))
+	var sp := StyleBoxFlat.new()  # aviso (.notice da referência)
+	sp.bg_color = HudFW.PAINEL
+	sp.border_color = HudFW.FILETE
+	sp.set_border_width_all(1)
+	sp.set_corner_radius_all(7)
+	sp.content_margin_left = 10
+	sp.content_margin_right = 10
+	sp.content_margin_top = 4
+	sp.content_margin_bottom = 5
+	_prompt.add_theme_stylebox_override("normal", sp)
 	_prompt.visible = false
 	add_child(_prompt)
 	_prompt.z_index = 50
@@ -61,55 +71,65 @@ func _preparar_mundo(fundo: Texture2D) -> void:
 	hud_raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_raiz.size = Vector2(1280, 720)
 	_hud.add_child(hud_raiz)
-	# aba com o nome da área (ícone do elemento) e objetivo em pílula
+	# leitura da área (ícone do elemento + nome) e objetivo, no padrão do HUD (referência HTML)
 	_tab = PanelContainer.new()
-	var st := (UIKit.aba("", 26).get_theme_stylebox("panel") as StyleBoxFlat).duplicate()
-	st.content_margin_left = 16
-	st.content_margin_right = 30
+	_tab.name = "Area"
+	var st := HudFW.painel()
+	st.content_margin_top = 8
+	st.content_margin_bottom = 8
 	_tab.add_theme_stylebox_override("panel", st)
-	_tab.position = Vector2(16, 12)
+	_tab.draw.connect(func(): HudFW.filete(_tab, Rect2(Vector2.ZERO, _tab.size), 14))
+	_tab.position = Vector2(33, 33)
 	_tab.visible = false
 	hud_raiz.add_child(_tab)
-	var th := UIKit.hbox(10)
+	var th := UIKit.hbox(8)
 	_tab.add_child(th)
-	_tab_icone = UIKit.imagem(null, Vector2(34, 34))
+	_tab_icone = UIKit.imagem(HudFW.icone("compass"), Vector2(26, 26))
+	_tab_icone.modulate = HudFW.CARGA
 	th.add_child(_tab_icone)
-	_tab_nome = UIKit.label("", 26, Color.WHITE, true)
-	_tab_nome.uppercase = true
-	_tab_nome.add_theme_constant_override("outline_size", 8)
+	_tab_nome = HudFW.label("", 17, HudFW.CREME)
 	th.add_child(_tab_nome)
 	_obj_painel = PanelContainer.new()
-	var so := UIKit.estilo(Color(0.05, 0.12, 0.24, 0.9), Color("2f78b8"), 12, 2)
-	so.content_margin_left = 14
-	so.content_margin_top = 4
-	so.content_margin_bottom = 4
+	var so := HudFW.painel(Vector4(10, 10, 10, 10))
+	so.bg_color = Color(HudFW.PAINEL, 0.92)
+	so.content_margin_top = 6
+	so.content_margin_bottom = 7
 	_obj_painel.add_theme_stylebox_override("panel", so)
-	_obj_painel.position = Vector2(30, 66)
+	_obj_painel.draw.connect(func(): HudFW.filete(_obj_painel, Rect2(Vector2.ZERO, _obj_painel.size), 10))
+	_obj_painel.position = Vector2(33, 88)
 	hud_raiz.add_child(_obj_painel)
-	var oh := UIKit.hbox(10)
+	var oh := UIKit.hbox(8)
 	_obj_painel.add_child(oh)
-	var los := Control.new()
-	los.custom_minimum_size = Vector2(16, 24)
-	los.draw.connect(func(): los.draw_colored_polygon(PackedVector2Array([Vector2(8, 4), Vector2(15, 12), Vector2(8, 20), Vector2(1, 12)]), UIKit.DOURADO))
+	var los := UIKit.imagem(HudFW.icone("paw"), Vector2(16, 16))
+	los.modulate = HudFW.CARGA
+	los.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	oh.add_child(los)
-	_obj_label = UIKit.label("", 19)
+	_obj_label = HudFW.label("", 15, HudFW.CREME)
 	oh.add_child(_obj_label)
-	# livro (Faunpedia) e menu
-	var bl := UIKit.botao_icone("livro")
-	bl.name = "BotaoFaunpedia"
-	bl.position = Vector2(1132, 12)
-	bl.pressed.connect(func(): if not Game.bloqueado() and not _em_cena: Game.abrir_faunpedia(Game.inicial_id))
-	hud_raiz.add_child(bl)
-	var bmo := UIKit.botao_icone("mochila")
+	# utilidades (Itens, Cartinhas, Faunpedia, Menu) no alto à direita, como na referência
+	_util_mapa = HBoxContainer.new()
+	_util_mapa.name = "UtilidadesMapa"
+	_util_mapa.add_theme_constant_override("separation", 7)
+	_util_mapa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_raiz.add_child(_util_mapa)
+	var bmo := HudFW.botao_util("Itens", "bag")
 	bmo.name = "BotaoMochila"
-	bmo.position = Vector2(1060, 12)
-	bmo.pressed.connect(func(): if not Game.bloqueado() and not _em_cena: Game.abrir_mochila("pasta"))
-	hud_raiz.add_child(bmo)
-	var bm := UIKit.botao_icone("menu")
+	bmo.pressed.connect(func(): if not Game.bloqueado() and not _em_cena: _bandeja_itens())
+	_util_mapa.add_child(bmo)
+	var bc := HudFW.botao_util("Cartinhas", "card")
+	bc.name = "BotaoCartinhas"
+	bc.pressed.connect(func(): if not Game.bloqueado() and not _em_cena and captura: captura.lancar())
+	_util_mapa.add_child(bc)
+	var bl := HudFW.botao_util("", "book")
+	bl.name = "BotaoFaunpedia"
+	bl.tooltip_text = "Faunpedia"
+	bl.pressed.connect(func(): if not Game.bloqueado() and not _em_cena: Game.abrir_faunpedia(Game.inicial_id))
+	_util_mapa.add_child(bl)
+	var bm := HudFW.botao_util("", "menu")
 	bm.name = "BotaoMenu"
-	bm.position = Vector2(1204, 12)
 	bm.pressed.connect(func(): if not Game.bloqueado() and not _em_cena: _menu_pausa())
-	hud_raiz.add_child(bm)
+	_util_mapa.add_child(bm)
+	_posicionar_util.call_deferred()
 	if Game.toque():
 		_criar_toque()
 	else:
@@ -130,12 +150,43 @@ func _criar_toque() -> void:
 
 func titulo_area(nome: String, elemento: String = "") -> void:
 	_tab_nome.text = nome
-	_tab_icone.texture = GameData.tex(GameData.elemento(elemento)["icone"]) if elemento != "" else null
-	_tab_icone.visible = elemento != ""
+	_tab_icone.texture = HudFW.icone_elemento(elemento) if elemento != "" else HudFW.icone("compass")
+	_tab_icone.modulate = Color.WHITE if elemento != "" else HudFW.CARGA
 	_tab.visible = nome != ""
-	var sta := _tab.get_theme_stylebox("panel") as StyleBoxFlat
-	sta.bg_color = (GameData.elemento(elemento)["cor"] as Color).darkened(0.05) if elemento != "" else UIKit.COR_AZUL
-	_obj_painel.position.y = 66 if nome != "" else 14
+	_obj_painel.position.y = 88 if nome != "" else 33
+
+
+func _posicionar_util() -> void:
+	var bc: Control = _util_mapa.get_node("BotaoCartinhas")
+	bc.visible = captura != null
+	_util_mapa.reset_size()
+	_util_mapa.position = Vector2(1280 - 33 - _util_mapa.size.x, 33)
+
+
+## Bandeja de Itens da exploração (ferramentas de uso rápido + Mochila completa).
+func _bandeja_itens() -> void:
+	var ops: Array = []
+	if itens_mapa and Game.qtd("binoculos") > 0:
+		ops.append({"chave": "binoculos", "rotulo": "Binóculos", "sub": "observar", "icone": "lens"})
+	if itens_mapa and Game.qtd("bussola") > 0:
+		ops.append({"chave": "bussola", "rotulo": "Bússola", "sub": "apontar", "icone": "compass", "cor": HudFW.CARGA})
+	var perto: Dictionary = selvagens._perto if selvagens else {}
+	ops.append({"chave": "frutinha", "rotulo": "Frutinha (%d)" % Game.qtd("frutinha"), "sub": "dar ao Faun" if not perto.is_empty() else "chegue perto", "icone": "fruit", "cor": Color.WHITE, "ativo": not perto.is_empty() and Game.qtd("frutinha") > 0})
+	ops.append({"chave": "mochila", "rotulo": "Abrir a Mochila", "sub": "Pasta · Itens", "icone": "bag"})
+	Game.abrir_modal()
+	var sel := SeletorItens.abrir(self, "Itens", ops)
+	var k: String = await sel.escolhido
+	Game.fechar_modal()
+	match k:
+		"mochila":
+			Game.abrir_mochila("itens")
+		"binoculos", "bussola":
+			usar_item(k)
+		"frutinha":
+			if selvagens and not selvagens._perto.is_empty():
+				var m := MenuAproximacao.abrir(self, selvagens._perto)
+				await get_tree().process_frame
+				m._acao("frutinha")
 
 
 func objetivo(txt: String) -> void:
@@ -371,7 +422,7 @@ func fim_batalha() -> void:
 ## Esconde o HUD da exploração (objetivo, aba do bioma, minimapa) durante a luta.
 func _hud_mapa(v: bool) -> void:
 	var mm = get("minimapa")
-	for n in [_obj_painel, _tab, mm.get_parent() if mm else null]:
+	for n in [_obj_painel, _tab, _util_mapa, mm.get_parent() if mm else null]:
 		if n:
 			var ctl: CanvasItem = n
 			ctl.modulate.a = 1.0 if v else 0.0

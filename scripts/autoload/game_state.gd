@@ -60,6 +60,7 @@ var _trocando := false
 func _ready() -> void:
 	rng.randomize()
 	get_tree().root.theme = UIKit.tema()
+	HudFW.precarregar()
 	_camada = CanvasLayer.new()
 	_camada.layer = 100
 	add_child(_camada)
@@ -80,6 +81,10 @@ func _ready() -> void:
 		add_child(load("res://tools/congelar_mapa.gd").new())
 	if "--mundo-previa" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/mundo_previa.gd").new())
+	if "--gah-dirs" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/gah_dirs.gd").new())
+	if "--toque-teste" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/toque_teste.gd").new())
 	if "--itens-fotos" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/itens_fotos.gd").new())
 	if "--itens-teste" in OS.get_cmdline_user_args():

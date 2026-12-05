@@ -50,7 +50,7 @@ static func opcoes(vinculo: float, derrotado: bool) -> Array:
 		if n <= 0:
 			continue
 		var av := avaliar(c, vinculo, derrotado)
-		var sub := "%d%%" % int(float(av["chance"]) * 100) if av["pode"] else ("precisa de Vínculo 100" if c == "carta_verde" else "derrote antes")
+		var sub := "%d%%" % int(float(av["chance"]) * 100) if av["pode"] else ("Vínculo máx." if c == "carta_verde" else "após vitória")
 		r.append({"chave": c, "rotulo": "%s (%d)" % [info(c).get("nome", c).trim_prefix("Cartinha Faun "), n], "sub": sub,
-			"arte": info(c).get("arte", ""), "ativo": true, "fraco": not av["pode"]})
+			"arte": info(c).get("arte", ""), "icone": "card", "cor": HudFW.CORES_CARTA.get(c, HudFW.CREME), "ativo": true, "fraco": not av["pode"]})
 	return r

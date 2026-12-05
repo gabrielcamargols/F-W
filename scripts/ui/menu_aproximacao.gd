@@ -36,12 +36,13 @@ func _ready() -> void:
 	raiz.size = Vector2(1280, 720)
 	add_child(raiz)
 	var painel := PanelContainer.new()
-	var st := UIKit.painel_jogo(Color("ff8fc8"))
-	st.content_margin_left = 22
-	st.content_margin_right = 22
-	st.content_margin_top = 14
-	st.content_margin_bottom = 16
+	var st := HudFW.painel(Vector4(14, 6, 14, 14))
+	st.content_margin_left = 16
+	st.content_margin_right = 16
+	st.content_margin_top = 12
+	st.content_margin_bottom = 14
 	painel.add_theme_stylebox_override("panel", st)
+	painel.draw.connect(func(): HudFW.filete(painel, Rect2(Vector2.ZERO, painel.size), 14))
 	painel.position = Vector2(780, 150)
 	painel.custom_minimum_size = Vector2(460, 0)
 	raiz.add_child(painel)
@@ -57,16 +58,16 @@ func _ready() -> void:
 	topo.add_child(img)
 	var col := UIKit.vbox(4)
 	topo.add_child(col)
-	col.add_child(UIKit.label("%s  Nv %d" % [ds["nome"], int(s["nivel"])], 24, Color.WHITE))
+	col.add_child(HudFW.label("%s  Nv %d" % [ds["nome"], int(s["nivel"])], 22, HudFW.CREME))
 	col.add_child(UIKit.label(inf["nome"], 18, Color(inf["cor"])))
-	_txt_vinc = UIKit.label("", 16, Color("ffb3dc"))
+	_txt_vinc = HudFW.label("", 13, HudFW.SUAVE)
 	col.add_child(_txt_vinc)
 	var fundo := ColorRect.new()
-	fundo.color = Color(0, 0, 0, 0.5)
+	fundo.color = HudFW.TRILHO
 	fundo.custom_minimum_size = Vector2(230, 12)
 	col.add_child(fundo)
 	_barra = ColorRect.new()
-	_barra.color = Color("ff8fc8")
+	_barra.color = HudFW.PERIGO
 	_barra.position = Vector2(2, 2)
 	_barra.size = Vector2(0, 8)
 	fundo.add_child(_barra)
@@ -79,16 +80,28 @@ func _ready() -> void:
 	grade.add_theme_constant_override("v_separation", 8)
 	v.add_child(grade)
 	for d in [["carinho", "Carinho"], ["frutinha", "Frutinha"], ["petisco", "Petisco"], ["presente", "Presente"], ["brinquedo", "Brinquedo"], ["diario", "Diário de Jux"], ["carta", "Lançar Cartinha"], ["lutar", "Lutar"]]:
-		var b := UIKit.botao(d[1], 17, Vector2(204, 44))
-		var arte: String = GameData.cfg("itens", {}).get(d[0], {}).get("arte", "")
-		if arte != "":
-			b.icon = GameData.tex(arte)
-			b.expand_icon = true
-			b.add_theme_constant_override("icon_max_width", 30)
+		var b := Button.new()
+		b.text = d[1]
+		b.custom_minimum_size = Vector2(204, 44)
+		HudFW.estilizar_botao(b, 8, 15)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var ic: String = {"carinho": "heart", "frutinha": "fruit", "carta": "card", "lutar": "attack", "diario": "book"}.get(d[0], "")
+		if ic != "":
+			b.icon = HudFW.icone(ic)
+			var cor_ic: Color = {"carinho": HudFW.PERIGO, "frutinha": Color.WHITE, "carta": HudFW.CARGA}.get(d[0], HudFW.CREME)
+			for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
+				b.add_theme_color_override(k, cor_ic)
+		else:
+			var arte: String = GameData.cfg("itens", {}).get(d[0], {}).get("arte", "")
+			if arte != "":
+				b.icon = GameData.tex(arte)
+				b.expand_icon = true
+		b.add_theme_constant_override("icon_max_width", 22)
 		b.pressed.connect(_acao.bind(d[0]))
 		grade.add_child(b)
 		_botoes[d[0]] = b
-	var sair := UIKit.botao("Sair", 16, Vector2(418, 38))
+	var sair := HudFW.botao_util("Sair", "door", 38)
+	sair.custom_minimum_size = Vector2(418, 38)
 	sair.pressed.connect(_fechar)
 	v.add_child(sair)
 	_botoes["carinho"].grab_focus()
@@ -152,7 +165,7 @@ func _acao(tipo: String) -> void:
 			w.iniciar_batalha(a, s)
 			return
 		"carta":
-			var sel := SeletorItens.abrir(self, "Lançar qual Cartinha?", Captura.opcoes(float(s["vinculo"]), false))
+			var sel := SeletorItens.abrir(self, "Cartinhas Faun", Captura.opcoes(float(s["vinculo"]), false))
 			var esc: String = await sel.escolhido
 			if esc != "":
 				_lancar(esc)

@@ -62,7 +62,7 @@ func lancar(item_forcado := "", alvo_forcado: Dictionary = {}) -> void:
 		if al["tipo"] == "selvagem":
 			al["s"]["parado"] = true
 		var nome: String = GameData.faun(al["s"]["id"])["nome"] if al["tipo"] == "selvagem" else w.chefe.dados_chefe["nome"]
-		var sel := SeletorItens.abrir(w, "Lançar qual Cartinha em %s?" % nome, Captura.opcoes(vinc, false))
+		var sel := SeletorItens.abrir(w, "Cartinhas Faun · %s" % nome, Captura.opcoes(vinc, false))
 		item = await sel.escolhido
 		Game.fechar_modal()
 		if al["tipo"] == "selvagem":

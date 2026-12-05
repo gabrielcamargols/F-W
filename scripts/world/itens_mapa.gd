@@ -151,7 +151,7 @@ func _binoculos() -> void:
 		w.aviso("Pelos binóculos, nenhum Faun à vista por aqui.")
 		return
 	Game.abrir_modal()
-	var sel := SeletorItens.abrir(w, "Binóculos: qual Faun seguir?", ops.slice(0, 6))
+	var sel := SeletorItens.abrir(w, "Binóculos · seguir qual Faun?", ops.slice(0, 6))
 	var k: String = await sel.escolhido
 	Game.fechar_modal()
 	if k == "":
@@ -174,9 +174,9 @@ func _bussola() -> void:
 		if w.g.centros.has(bid):
 			alvos["bioma_" + bid] = {"nome": GameData.bioma(bid)["nome"], "pos": Vector2(w.g.centros[bid].x * T, w.g.centros[bid].y * T)}
 	for k in alvos:
-		ops.append({"chave": k, "rotulo": alvos[k]["nome"], "sub": "%d m" % int(w.jogador.position.distance_to(alvos[k]["pos"]) / T)})
+		ops.append({"chave": k, "rotulo": alvos[k]["nome"], "sub": "%d m" % int(w.jogador.position.distance_to(alvos[k]["pos"]) / T), "icone": "compass", "cor": HudFW.CARGA})
 	Game.abrir_modal()
-	var sel := SeletorItens.abrir(w, "Bússola de Cristal: apontar para…", ops)
+	var sel := SeletorItens.abrir(w, "Bússola · apontar para…", ops)
 	var k2: String = await sel.escolhido
 	Game.fechar_modal()
 	if k2 != "":
@@ -210,9 +210,9 @@ func _desenhar_seta() -> void:
 	var dir := d.normalized()
 	var c := de + dir * 120.0
 	var lado := Vector2(-dir.y, dir.x)
-	var cor := Color(0.55, 0.95, 1.0, 0.95)
+	var cor := HudFW.CARGA
 	_seta.draw_colored_polygon(PackedVector2Array([c + dir * 34, c + lado * 20 - dir * 6, c + dir * 6, c - lado * 20 - dir * 6]), cor)
-	_seta.draw_polyline(PackedVector2Array([c + dir * 34, c + lado * 20 - dir * 6, c + dir * 6, c - lado * 20 - dir * 6, c + dir * 34]), Color(0.05, 0.1, 0.2), 3.0)
+	_seta.draw_polyline(PackedVector2Array([c + dir * 34, c + lado * 20 - dir * 6, c + dir * 6, c - lado * 20 - dir * 6, c + dir * 34]), HudFW.TINTA, 3.0)
 	var f := _seta.get_theme_default_font()
 	var txt := "%s · %d m" % [guia["nome"], int(w.jogador.position.distance_to(_pos_guia()) / T)]
 	var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
