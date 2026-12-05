@@ -51,7 +51,10 @@ static func criar_assets() -> Resource:
 			ta.normal_texture = load(DIR + "texturas/normal_plano.png")
 			ta.normal_depth = 0.0
 			ta.roughness = 0.0
-			ta.detiling_rotation = 0.0
+			# chão e capim: gira/desloca um pouco cada repetição para não aparecer a grade da textura
+			ta.detiling_rotation = 0.22 if row in [0, 2, 3] else 0.0
+			if "detiling_shift" in ta:
+				ta.detiling_shift = 0.35 if row in [0, 2, 3] else 0.0
 			lista.append(ta)
 	assets.texture_list = lista
 	return assets

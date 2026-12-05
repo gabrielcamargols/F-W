@@ -314,6 +314,8 @@ func mundo() -> WorldGen:
 			mundo_gen.gerar(GameData.mundo)
 		if Relevo.disponivel():
 			mundo_gen.relevo = Relevo.aplicar(mundo_gen)
+		var lp: Dictionary = GameData.cfg("limpeza_2_5d", {})
+		mundo_gen.limpar_2_5d(bool(lp.get("sem_arvores", true)), bool(lp.get("so_casas", true)))
 	return mundo_gen
 
 

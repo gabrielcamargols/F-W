@@ -137,6 +137,9 @@ for mask, tipo in ((agua0, 1), (lava0, 2)):
         # margem baixa até o nível (praia de lago)
         mg = nd.binary_dilation(cel, iterations=2) & ~cel & land & ~road
         h = np.where(mg, np.minimum(h, lvl + 0.35 + 0.25 * (nd.distance_transform_edt(~cel) - 1)), h)
+        # a margem nunca fica abaixo da água (senão a água aparece em quadradinhos)
+        anel = nd.binary_dilation(cel, iterations=1) & ~cel & land & ~road
+        h = np.where(anel, np.maximum(h, lvl + 0.14), h)
         nivel[cel] = lvl; tipo_agua[cel] = tipo
 
 # ---------------- rios ----------------
@@ -282,6 +285,8 @@ for rd in rios_def:
     # margens do rio descem para perto do nível
     mg = nd.binary_dilation(rio, iterations=1) & ~rio & land & ~road
     h = np.where(mg, np.minimum(h, np.nan_to_num(nd.maximum_filter(np.nan_to_num(nivel, nan=-9), 3), nan=-9) + 0.45), h)
+    nv_viz = nd.minimum_filter(np.where(np.isnan(nivel), 99.0, nivel), 3)
+    h = np.where(mg & (nv_viz < 50), np.maximum(h, nv_viz + 0.12), h)
 
 # ---------------- caminhabilidade ----------------
 agua = ~np.isnan(nivel) & land
@@ -423,41 +428,68 @@ agua2 = np.repeat(np.repeat(agua, 2, 0), 2, 1)
 margem2 = (nd.distance_transform_edt(~agua2) < 3) & ~agua2
 dr2 = nd.distance_transform_edt(~road2)
 
-base = np.zeros(H2.shape, np.uint8); over = np.zeros(H2.shape, np.uint8); mix = np.zeros(H2.shape, np.uint8)
-bb = np.clip(b2, 1, 6).astype(np.int32) - 1  # mar/cidade usam floresta (cidade tratada abaixo)
+# ---------------- texturas: camadas suaves -> 2 texturas por vértice ----------------
+# Cada camada (chão do bioma, capim, areia, trilha, neve, paredão) vira um "peso" contínuo com borda
+# irregular (ruído). Em cada vértice ficam as 2 texturas de maior peso e a mistura entre elas, então
+# toda fronteira vira um degradê de alguns blocos em vez de um corte reto.
 idx = lambda bio, row: bio * 5 + row
-base[:] = idx(bb, 0)
-base[t2 == ch('"')] = idx(bb, 2)[t2 == ch('"')]
-cap_vale = (b2 == 2)
-base[cap_vale & (t2 == ch('.'))] = idx(1, 2)  # vale: campo dourado
-topo = (b2 == 4) & (H2 > 5.5)
-base[topo] = idx(3, 0)  # neve no alto das montanhas
-areia = ((dm2 < 3.2) | margem2) & (b2 != 4) & (b2 != 5) & (b2 != 7)
-base[areia] = idx(2, 0)
-base[b2 == 7] = idx(2, 0)  # fundo do mar arenoso
-cidade = b2 == 0
-base[cidade] = idx(0, 2)
-trilha = (dr2 < 1.4) | (nd.zoom(nd.binary_dilation(rampas).astype(np.float32), 2, order=0) > 0.5) & (b2 != 0)
-base[trilha] = np.where(cidade[trilha], idx(1, 1), idx(bb, 1)[trilha])
-base[(b2 == 5) & (H2 > 6.0)] = idx(4, 3)
-# transição suave: a 2ª textura de cada vértice é a vizinha mais presente (janela gaussiana)
 NT = 30
-peso = np.zeros((NT,) + H2.shape, np.float32)
-for i in range(NT):
-    m = (base == i)
-    if m.any():
-        peso[i] = nd.gaussian_filter(m.astype(np.float32), 1.6)
-peso_proprio = np.take_along_axis(peso, base[None].astype(np.int64), 0)[0]
-peso_m = peso.copy()
-np.put_along_axis(peso_m, base[None].astype(np.int64), -1.0, 0)
-viz_id = np.argmax(peso_m, 0).astype(np.uint8)
-viz_p = np.max(peso_m, 0)
-f_viz = np.clip(viz_p / np.maximum(viz_p + peso_proprio, 1e-5), 0, 0.5) * 2  # 0..1 (1 = bem na fronteira)
-f_ing = sstep(0.5, 1.05, incl)
-usa_ing = f_ing >= f_viz * 0.55
-over[:] = np.where(usa_ing, idx(bb, 4), viz_id)
-mix[:] = (255 * np.where(usa_ing, f_ing, f_viz * 0.55)).astype(np.uint8)
-mix[trilha & usa_ing] = 0
+V = H2.shape[0]
+ruido2 = lambda seed, esc, amp: nd.zoom(fbm(seed, esc, 3), 2, order=1)[:V, :V] * amp
+_wy = ruido2(61, 3, 1.0); _wx = ruido2(62, 3, 1.0)
+_gy, _gx = np.mgrid[0:V, 0:V].astype(np.float32)
+def torcer(mask, px):
+    """Entorta a borda (ruído) para os contornos não seguirem a grade dos blocos."""
+    return nd.map_coordinates(mask.astype(np.float32), [_gy + _wy * px, _gx + _wx * px], order=1, mode='nearest')
+def suave(mask, sigma, seed, amp=0.18, torce=5.0):
+    m = nd.gaussian_filter(torcer(mask, torce), sigma)
+    return np.clip(m + ruido2(seed, 4, amp) * (m > 0.02) * (m < 0.98), 0, 1)
+# pertença a cada bioma (degradê de ~3 blocos entre biomas)
+bio_tex = {k: k - 1 for k in range(1, 7)}
+bio_tex[0] = 0            # cidade: chão da floresta (o gramado vem por cima)
+bio_tex[7] = 2            # fundo do mar: areia da lagoa
+memb = {}
+for k in range(8):
+    mk = (b2 == k)
+    if mk.any():
+        memb[k] = nd.gaussian_filter(mk.astype(np.float32), 3.2) + ruido2(40 + k, 5, 0.12) * nd.gaussian_filter(mk.astype(np.float32), 6.0)
+tot = np.maximum(sum(np.clip(m, 0, None) for m in memb.values()), 1e-4)
+for k in memb:
+    memb[k] = np.clip(memb[k], 0, None) / tot
+PT = np.zeros((NT,) + H2.shape, np.float32)
+for k, m in memb.items():
+    PT[idx(bio_tex[k], 0)] += m
+def camada(forca, tex_por_bioma):
+    """Põe uma camada por cima: tira 'forca' do que havia e dá para a textura da camada."""
+    global PT
+    PT *= (1.0 - forca)[None]
+    for k, m in memb.items():
+        t = tex_por_bioma(k)
+        if t is not None:
+            PT[t] += forca * m
+cap = (t2 == ch('"'))
+camada(np.clip(suave(cap, 2.2, 51, 0.2, 7.0) * 1.3, 0, 1), lambda k: idx(bio_tex[k], 2) if k not in (7,) else None)
+if (b2 == 2).any():  # vale: campo dourado em quase tudo
+    camada(np.clip(suave((b2 == 2) & (t2 == ch('.')), 3.0, 52, 0.2, 8.0) * 0.85, 0, 1), lambda k: idx(1, 2) if k == 2 else None)
+cid = (b2 == 0)
+camada(np.clip(suave(cid, 1.5, 53), 0, 1) * 0.9, lambda k: idx(0, 2) if k == 0 else None)
+areia = ((dm2 < 3.2) | margem2) & (b2 != 4) & (b2 != 5) & (b2 != 7)
+camada(np.clip(suave(areia, 2.0, 54) * 1.2, 0, 1), lambda k: idx(2, 0) if k != 7 else None)
+trilha = (dr2 < 1.4) | (nd.zoom(nd.binary_dilation(rampas).astype(np.float32), 2, order=0) > 0.5) & (b2 != 0)
+camada(np.clip(suave(trilha, 0.9, 55, 0.25) * 1.5, 0, 1), lambda k: idx(0, 1) if k == 0 else idx(bio_tex[k], 1))
+neve = sstep(4.2, 5.4, H2) * (memb.get(4, 0) > 0.3)
+camada(np.clip(neve + ruido2(56, 3, 0.15) * (neve > 0.05), 0, 1), lambda k: idx(3, 0) if k == 4 else None)
+lava_topo = sstep(5.5, 6.5, H2) * (memb.get(5, 0) > 0.3)
+camada(lava_topo, lambda k: idx(4, 3) if k == 5 else None)
+ingreme = sstep(0.5, 1.05, incl) * (1 - np.clip(suave(trilha, 0.9, 55) * 1.5, 0, 1))
+camada(ingreme, lambda k: idx(bio_tex[k], 4) if k != 7 else None)
+# as 2 maiores
+ordem = np.argsort(-PT, axis=0)
+base = ordem[0].astype(np.uint8)
+over = ordem[1].astype(np.uint8)
+p1 = np.take_along_axis(PT, ordem[0:1], 0)[0]
+p2 = np.take_along_axis(PT, ordem[1:2], 0)[0]
+mix = (255 * np.clip(p2 / np.maximum(p1 + p2, 1e-5), 0, 0.5)).astype(np.uint8)
 cor = np.full(H2.shape + (3,), 255, np.uint8)
 # leve escurecimento nas encostas fundas e brilho nos topos
 sh = np.clip(1.0 + 0.04 * (H2 - 1.5), 0.85, 1.12)

@@ -43,6 +43,39 @@ func ch(x: int, y: int) -> String:
 	return char(terreno[y * W + x])
 
 
+## Fase 2,5D: tira as árvores e, na cidade, tudo que não for casa (as artes novas virão depois).
+## Libera também os blocos que essas peças ocupavam (sem paredes invisíveis).
+func limpar_2_5d(sem_arvores: bool, so_casas: bool) -> void:
+	var T_ := "T".unicode_at(0)
+	var H_ := "H".unicode_at(0)
+	if sem_arvores:
+		for i in terreno.size():
+			if terreno[i] == T_:
+				terreno[i] = ".".unicode_at(0)
+	if not so_casas:
+		return
+	var ficam: Array = []
+	for p in predios:
+		if String(p["tipo"]).begins_with("casa_"):
+			ficam.append(p)
+			continue
+		for y in range(int(p["y0"]), int(p["y0"]) + int(p["alt"])):
+			for x in range(int(p["x0"]), int(p["x0"]) + int(p["larg"])):
+				if x >= 0 and y >= 0 and x < W and y < H and terreno[y * W + x] == H_:
+					por_(x, y, "g" if bi(x, y) == 0 else ".")
+	predios = ficam
+	var objs: Array = []
+	for o in objetos:
+		if o["tipo"] == "marcador":
+			objs.append(o)
+			continue
+		var t: Vector2i = o["tile"]
+		if bool(o.get("bloqueia", false)) and ch(t.x, t.y) == "H":
+			por_(t.x, t.y, "g" if bi(t.x, t.y) == 0 else ".")
+	objetos = objs
+	placas = []
+
+
 func bi(x: int, y: int) -> int:
 	if x < 0 or y < 0 or x >= W or y >= H:
 		return MAR

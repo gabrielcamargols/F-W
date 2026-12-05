@@ -951,6 +951,8 @@ func _decorar_plato_mundo(x: int, y: int, t: Vector2i, bid: String, n: Node2D) -
 		return
 	var h := (x * 92821 + y * 68917) % 100
 	if h < 4 and ch(x - 1, y) == "#" and ch(x + 1, y) == "#" and ch(x, y + 2) == "#":
+		if bool(GameData.cfg("limpeza_2_5d", {}).get("sem_arvores", true)):
+			return
 		var a := _sprite(_arvore_tex(bid, x, y, false), t, n)
 		a.scale = Vector2(0.8, 0.8) if _tem_variantes(bid) else Vector2(0.85, 0.85)
 		a.flip_h = h % 2 == 0
@@ -1064,7 +1066,12 @@ func _jato(fonte: Sprite2D) -> void:
 func _montar_interativos() -> void:
 	interativos = []
 	var porta := _centro(g.porta_lab)
-	interativos.append({"id": "lab", "pos": porta, "raio": 80.0, "rotulo": "Laboratório", "acao": _falar.bind("felps", ["Voltou! Os Fauns de cada bioma são bem diferentes. Explore todos e me conte o que encontrar.", "A Faunpedia registra tudo que você avistar."]), "prompt_pos": porta + Vector2(0, -170)})
+	var tem_lab := false
+	for p in g.predios:
+		if not String(p["tipo"]).begins_with("casa_"):
+			tem_lab = true
+	if tem_lab:
+		interativos.append({"id": "lab", "pos": porta, "raio": 80.0, "rotulo": "Laboratório", "acao": _falar.bind("felps", ["Voltou! Os Fauns de cada bioma são bem diferentes. Explore todos e me conte o que encontrar.", "A Faunpedia registra tudo que você avistar."]), "prompt_pos": porta + Vector2(0, -170)})
 	var avisos := {"arena": ["Arena Faun", "As portas da Arena estão fechadas por enquanto. Um cartaz diz: \"Duelos entre exploradores. Em breve!\""],
 		"loja_cartas": ["Loja de cartas", "A vitrine está cheia de pacotes lacrados. Um cartaz diz: \"Inauguração depois da Primeira Expedição.\""],
 		"casa_trocas": ["Casa de Trocas", "O balcão está vazio. Um bilhete diz: \"Volto já! Ass.: Atendente\""]}

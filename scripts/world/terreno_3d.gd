@@ -29,6 +29,8 @@ func setup(p_w, cam: Camera3D) -> void:
 	terrain.set_camera(cam)
 	var m = terrain.material
 	m.world_background = 0
+	# transição macia entre as texturas (a mistura segue a "altura" de cada textura, sem corte seco)
+	m.set_shader_param("blend_sharpness", float(GameData.cfg("relevo_mistura_nitidez", 0.25)))
 	m.auto_shader_enabled = false
 	_sobreposicao_no_shader()
 	_mar()

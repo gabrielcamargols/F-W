@@ -203,6 +203,13 @@ paredão, e trechos que ficariam isolados ganham uma rampa ou uma pinguela.
    (mostra quanto de cada bioma dá para andar e salva `terreno3d/fonte/previa.png`)
 3. `godot --path . -- --importar-relevo` → grava `terreno3d/dados` e `terreno3d/assets.res`
 
+Texturas do chão: `python3 tools/gerar_texturas_relevo.py` refaz `terreno3d/texturas` a partir das grades
+2D sem o quadriculado das peças. As transições (biomas, capim, areia, trilhas, neve, paredões) são
+degradês com borda irregular; `"relevo_mistura_nitidez"` (padrão 0,25) deixa a mistura mais macia ou mais seca.
+
+**Fase 2,5D:** `data/config.json` → `"limpeza_2_5d"` tira todas as árvores e, na cidade, tudo que não é casa
+(lojas, laboratório, arena, fonte, enfeites, placas) — sem deixar paredes invisíveis — até chegarem as artes novas.
+
 Ajustes: `data/config.json` → `"terreno3d": false` volta ao chão plano antigo;
 `"camera_relevo_recuo"` (padrão 1.3) afasta a câmera. Teste: `-- --relevo-teste shots=pasta`
 confere se todo bioma é alcançável a pé, se cada passagem dá para atravessar andando e tira fotos.
