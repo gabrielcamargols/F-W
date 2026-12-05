@@ -469,10 +469,10 @@ def camada(forca, tex_por_bioma):
             PT[t] += forca * m
 cap = (t2 == ch('"'))
 camada(np.clip(suave(cap, 2.2, 51, 0.2, 7.0) * 1.3, 0, 1), lambda k: idx(bio_tex[k], 2) if k not in (7,) else None)
-if (b2 == 2).any():  # vale: campo dourado em quase tudo
+if False and (b2 == 2).any():  # (paleta: o chão do Vale já é a palha dourada)
     camada(np.clip(suave((b2 == 2) & (t2 == ch('.')), 3.0, 52, 0.2, 8.0) * 0.85, 0, 1), lambda k: idx(1, 2) if k == 2 else None)
 cid = (b2 == 0)
-camada(np.clip(suave(cid, 1.5, 53), 0, 1) * 0.9, lambda k: idx(0, 2) if k == 0 else None)
+camada(np.clip(suave(cid, 1.5, 53), 0, 1) * 0.9, lambda k: idx(0, 0) if k == 0 else None)
 areia = ((dm2 < 3.2) | margem2) & (b2 != 4) & (b2 != 5) & (b2 != 7)
 camada(np.clip(suave(areia, 2.0, 54) * 1.2, 0, 1), lambda k: idx(2, 0) if k != 7 else None)
 trilha = (dr2 < 1.4) | (nd.zoom(nd.binary_dilation(rampas).astype(np.float32), 2, order=0) > 0.5) & (b2 != 0)

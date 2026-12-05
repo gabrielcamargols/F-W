@@ -79,6 +79,19 @@ func definir_sobreposicao(tex: Texture2D, origem: Vector2, tam: float) -> void:
 
 
 # ---------------- água ----------------
+static var _paleta := {}
+
+
+## Cor da paleta dos biomas (data/paleta_biomas.json → agua).
+func _cor_paleta(chave: String, padrao: Color, alfa := 1.0) -> Color:
+	if _paleta.is_empty() and FileAccess.file_exists("res://data/paleta_biomas.json"):
+		_paleta = JSON.parse_string(FileAccess.get_file_as_string("res://data/paleta_biomas.json"))
+	var h: String = _paleta.get("agua", {}).get(chave, "")
+	var c := Color(h) if h != "" else padrao
+	c.a = alfa
+	return c
+
+
 func _mat_agua(tipo: int) -> ShaderMaterial:
 	if _mats.has(tipo):
 		return _mats[tipo]
@@ -89,7 +102,7 @@ func _mat_agua(tipo: int) -> ShaderMaterial:
 			m.set_shader_parameter("tex", load(DIR + "texturas/caldeira_5.png"))
 			m.set_shader_parameter("fluxo", Vector2(0.03, 0.01))
 			m.set_shader_parameter("opacidade", 1.0)
-			m.set_shader_parameter("espuma", Color(1.0, 0.85, 0.3, 0.7))
+			m.set_shader_parameter("espuma", _cor_paleta("borda_lava", Color(1.0, 0.71, 0.31), 0.85))
 			m.set_shader_parameter("brilho", 1.15)
 		3:  # rio
 			m.set_shader_parameter("tex", load(DIR + "texturas/lagoa_5.png"))
@@ -102,8 +115,12 @@ func _mat_agua(tipo: int) -> ShaderMaterial:
 			m.set_shader_parameter("tex", load(DIR + "texturas/lagoa_5.png"))
 			m.set_shader_parameter("escala", 0.12)
 			m.set_shader_parameter("fluxo", Vector2(0.015, 0.01))
-			m.set_shader_parameter("opacidade", 0.9)
-			m.set_shader_parameter("brilho", 0.92)
+			m.set_shader_parameter("opacidade", 0.92)
+			m.set_shader_parameter("brilho", 1.0)
+			# mar fundo: a textura é a água rasa; a tinta leva à cor funda da paleta
+			var rasa := _cor_paleta("rasa", Color("40E1D6"))
+			var funda := _cor_paleta("funda", Color("169DBF"))
+			m.set_shader_parameter("tinta", Color(funda.r / maxf(rasa.r, 0.01), funda.g / maxf(rasa.g, 0.01), funda.b / maxf(rasa.b, 0.01)))
 		_:
 			m.set_shader_parameter("tex", load(DIR + "texturas/lagoa_5.png"))
 	_mats[tipo] = m

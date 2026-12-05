@@ -1,0 +1,92 @@
+{
+ "_nota": "Paleta dos seis biomas (doc 'Faun World — padronização das cores'). Cores médias alvo em sRGB por superfície. Linhas das texturas do relevo: 0 chão, 1 trilha, 2 chão do capim, 3 topo/relevo, 4 paredão, 5 líquido. 'contraste' = quanto da variação original da textura fica (1 = toda). Aplicado por tools/gerar_texturas_relevo.py (chão) e tools/aplicar_paleta.py (capim, pedras, cristais). Valores marcados [decisão] não estão no documento.",
+ "texturas": {
+  "floresta": {
+   "0": "#85B641",
+   "1": "#C99C4C",
+   "2": "#548724",
+   "3": "#85B641",
+   "4": "#7A5C38",
+   "5": "#40E1D6",
+   "contraste": 0.85,
+   "_decisao": "4 paredão de terra [decisão]"
+  },
+  "vale": {
+   "0": "#DCA63D",
+   "1": "#F4CF78",
+   "2": "#B48429",
+   "3": "#DCA63D",
+   "4": "#4C6283",
+   "5": "#40E1D6",
+   "contraste": 0.8,
+   "_decisao": "paredão = rocha fria; água igual à da floresta [decisão]"
+  },
+  "canion": {
+   "0": "#DC7856",
+   "1": "#FFC77D",
+   "2": "#829443",
+   "3": "#E58A66",
+   "4": "#A35343",
+   "5": "#40E1D6",
+   "contraste": 0.85,
+   "_decisao": "3 topo um pouco mais claro [decisão]"
+  },
+  "lagoa": {
+   "0": "#EFE6A0",
+   "1": "#CAAA68",
+   "2": "#359C70",
+   "3": "#EFE6A0",
+   "4": "#C8B57A",
+   "5": "#40E1D6",
+   "contraste": 0.75,
+   "_decisao": "4 barranco de areia [decisão]"
+  },
+  "caldeira": {
+   "0": "#38374D",
+   "1": "#545269",
+   "2": "#423F57",
+   "3": "#545269",
+   "4": "#2C2B3E",
+   "5": "#F35038",
+   "contraste": 0.9,
+   "_decisao": "2 chão do capim e 4 paredão em tons do basalto [decisão]"
+  },
+  "penhascos": {
+   "0": "#EDF5F8",
+   "1": "#ABCADA",
+   "2": "#C4DFED",
+   "3": "#EDF5F8",
+   "4": "#566C90",
+   "5": "#48CBE4",
+   "contraste": 1.0,
+   "_decisao": "2 chão do capim = sombra da neve [decisão]"
+  }
+ },
+ "sprites": {
+  "capim_floresta": "#8DBE2C",
+  "capim_vale": "#B48429",
+  "capim_canion": "#829443",
+  "capim_lagoa": "#359C70",
+  "capim_caldeira": "#D34E39",
+  "capim_penhascos": "#4F8E90",
+  "cristal_vale": "#45B8F4",
+  "cristal_canion": "#F6AD3C",
+  "cristal_penhascos": "#48CBE4",
+  "pedra_vale": "#4C6283",
+  "pedra_penhascos": "#566C90",
+  "pedra_canion": "#A35343",
+  "pedra_caldeira": "#545269",
+  "arbusto_floresta": "#548724",
+  "arbusto_lagoa": "#359C70",
+  "arbusto_caldeira": "#D34E39",
+  "arbusto_penhascos": "#4F8E90",
+  "arbusto_vale": "#B48429",
+  "arbusto_canion": "#829443"
+ },
+ "agua": {
+  "rasa": "#40E1D6",
+  "funda": "#169DBF",
+  "lava": "#F35038",
+  "borda_lava": "#FFB64F"
+ }
+}

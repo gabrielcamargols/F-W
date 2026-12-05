@@ -122,7 +122,7 @@ func _ambiente() -> void:
 	env.ambient_light_energy = 0.8
 	env.fog_enabled = true
 	env.fog_light_color = Color("a9cfe6")
-	env.fog_density = 0.006
+	env.fog_density = 0.0035  # menos névoa: as cores dos biomas não lavam
 	env.fog_sky_affect = 0.0
 	we.environment = env
 	add_child(we)

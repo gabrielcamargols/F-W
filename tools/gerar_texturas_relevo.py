@@ -54,7 +54,24 @@ def pintar(pecas):
     return np.clip(img, 0, 255)
 
 
+def hexrgb(h):
+    h = h.lstrip("#")
+    return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], np.float32)
+
+
+def recolorir(img, alvo, contraste):
+    """Leva a cor média ao alvo da paleta e mantém a variação (o claro é comprimido para não estourar)."""
+    m = img.reshape(-1, 3).mean(0)
+    dev = (img - m) * contraste
+    lum_alvo = alvo @ np.array([0.3, 0.59, 0.11])
+    if lum_alvo > 200:  # neve/areia clara: detalhe vai para o lado da sombra
+        dev = np.where(dev > 0, dev * 0.35, dev * 1.9)
+    return np.clip(alvo + dev, 0, 255)
+
+
 def main():
+    import json
+    pal = json.load(open(os.path.join(RAIZ, "data", "paleta_biomas.json")))["texturas"]
     out = os.path.join(RAIZ, "terreno3d", "texturas")
     for b in BIOMAS:
         g = np.array(Image.open(os.path.join(RAIZ, "assets", "mundo", "grade_%s.png" % b)).convert("RGB"))
@@ -65,6 +82,9 @@ def main():
                 img = np.array(Image.fromarray(img.astype(np.uint8)).resize((N, N), Image.BICUBIC), np.float32)
             else:
                 img = pintar(pecas)
+            pb = pal.get(b, {})
+            if str(row) in pb:
+                img = recolorir(img, hexrgb(pb[str(row)]), float(pb.get("contraste", 0.85)))
             lum = img @ np.array([0.3, 0.59, 0.11])
             alt = nd.gaussian_filter(lum, 1.2)
             alt = (alt - alt.min()) / max(1e-5, alt.max() - alt.min())

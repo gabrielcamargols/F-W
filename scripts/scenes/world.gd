@@ -1228,15 +1228,16 @@ func _atualizar_zona(inicial := false) -> void:
 
 
 ## Correção de cor por bioma (pós-processamento leve, entre o mundo e o HUD).
+## Paleta dos biomas: a correção de tela ficou quase neutra (a cor vem dos materiais).
 const GRADES := {
-	"cidade": {"sombras": Color(0.47, 0.49, 0.56), "luzes": Color(0.55, 0.52, 0.46), "saturacao": 0.92, "contraste": 1.04},
-	"floresta": {"sombras": Color(0.40, 0.52, 0.50), "luzes": Color(0.56, 0.56, 0.44), "saturacao": 0.86, "contraste": 1.06},
-	"vale": {"sombras": Color(0.48, 0.45, 0.58), "luzes": Color(0.60, 0.54, 0.40), "saturacao": 0.86, "contraste": 1.05},
-	"lagoa": {"sombras": Color(0.42, 0.50, 0.60), "luzes": Color(0.56, 0.55, 0.48), "saturacao": 0.88, "contraste": 1.03},
-	"penhascos": {"sombras": Color(0.42, 0.47, 0.64), "luzes": Color(0.52, 0.54, 0.58), "saturacao": 0.84, "contraste": 1.04},
-	"caldeira": {"sombras": Color(0.52, 0.40, 0.50), "luzes": Color(0.62, 0.50, 0.40), "saturacao": 0.9, "contraste": 1.08},
-	"canion": {"sombras": Color(0.50, 0.44, 0.56), "luzes": Color(0.60, 0.52, 0.42), "saturacao": 0.86, "contraste": 1.05},
-	"mar": {"sombras": Color(0.44, 0.50, 0.60), "luzes": Color(0.54, 0.54, 0.50), "saturacao": 0.9, "contraste": 1.0},
+	"cidade": {"sombras": Color(0.49, 0.50, 0.52), "luzes": Color(0.52, 0.51, 0.48), "saturacao": 1.0, "contraste": 1.04},
+	"floresta": {"sombras": Color(0.46, 0.51, 0.50), "luzes": Color(0.52, 0.52, 0.48), "saturacao": 1.0, "contraste": 1.06},
+	"vale": {"sombras": Color(0.49, 0.48, 0.53), "luzes": Color(0.54, 0.52, 0.46), "saturacao": 1.0, "contraste": 1.05},
+	"lagoa": {"sombras": Color(0.47, 0.50, 0.54), "luzes": Color(0.52, 0.52, 0.49), "saturacao": 1.0, "contraste": 1.03},
+	"penhascos": {"sombras": Color(0.47, 0.49, 0.56), "luzes": Color(0.51, 0.52, 0.53), "saturacao": 1.0, "contraste": 1.04},
+	"caldeira": {"sombras": Color(0.51, 0.46, 0.50), "luzes": Color(0.55, 0.50, 0.46), "saturacao": 1.0, "contraste": 1.08},
+	"canion": {"sombras": Color(0.50, 0.48, 0.52), "luzes": Color(0.54, 0.51, 0.47), "saturacao": 1.0, "contraste": 1.05},
+	"mar": {"sombras": Color(0.48, 0.50, 0.54), "luzes": Color(0.52, 0.52, 0.50), "saturacao": 1.0, "contraste": 1.0},
 }
 
 

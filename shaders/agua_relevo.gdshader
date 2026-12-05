@@ -9,7 +9,8 @@ uniform float escala = 0.25;              // repetições por bloco
 uniform float opacidade = 0.86;
 uniform vec4 espuma : source_color = vec4(1.0, 1.0, 1.0, 0.8);
 uniform float brilho = 1.0;
-uniform bool queda = false;               // cachoeira: listras verticais rápidas
+uniform bool queda = false;
+uniform vec4 tinta : source_color = vec4(1.0);   // multiplica a cor (mar fundo)               // cachoeira: listras verticais rápidas
 
 varying vec3 mundo;
 
@@ -24,7 +25,7 @@ void fragment() {
 	vec2 uv = (queda ? UV * vec2(1.0, 3.0) : mundo.xz * escala) + fluxo * TIME;
 	vec3 c = texture(tex, uv).rgb;
 	vec3 c2 = texture(tex, uv * 1.7 - fluxo * TIME * 0.6 + vec2(0.37, 0.11)).rgb;
-	c = mix(c, c2, 0.35) * brilho;
+	c = mix(c, c2, 0.35) * brilho * tinta.rgb;
 	float f = COLOR.a;
 	if (queda) {
 		float s = fract(UV.y * 6.0 - TIME * 2.4 + sin(UV.x * 18.0) * 0.15);
