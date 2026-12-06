@@ -278,3 +278,20 @@ Na versão web o export usa `variant/extensions_support` (o Terrain3D é uma GDE
   - **xp** (Icone_XP): resumo depois da luta e barra de XP da Faunpedia.
   - **vinculo** (Icone_Vinculo): resumo da luta, menu de aproximação e Faunpedia.
   - **Icones_Cartihas**: as 4 Cartinhas já estavam em uso (`assets/itens/carta_*.png`).
+
+## Mapa do desenho do Gah
+O mundo segue o desenho do Gah (`tools/desenho/mapa_desenho_gah.jpg`):
+- **Floresta** no noroeste, **Penhascos** no norte, **Caldeira** no nordeste, **Vale** no leste com dois lagos, **Cânion** no sudoeste e **Cidade Central** no meio. Ao sul da cidade há mar com as ilhas: **Ilha da Lagoa** (a grande), **Ilha Domini** (chefe da Lagoa) e a **Ilhota**, que tem um baú secreto. Também há rochas no mar.
+- Os rios do desenho viram rios de verdade, com cachoeiras onde descem do alto até o mar. A cachoeira do cânion fica no lugar marcado no desenho.
+- **Só se passa de um bioma para outro pela cidade.** Os rios e paredões separam os biomas, e toda trilha sai da praça.
+- **Porto:** há um píer ao sul da praça com um barco. "Pegar o barco" leva para qualquer ilha, e os cais das ilhas trazem de volta.
+- O chefe da Lagoa fica na Ilha Domini (`demo.chefe.ilha`).
+- O baú da Ilhota é provisório (`itens_regras.loot_ilhota`): 1 Cartinha Amarela e 50 moedas, a confirmar.
+- O Mapa das Regiões do laboratório usa `assets/mapa_regioes.png`, desenhado a partir do mapa.
+
+Como refazer o mapa depois de mudar o desenho:
+1. `python3 tools/mapa_do_desenho.py`. Ajuste `TELA` (recorte do print) se o desenho mudar de posição. Gera `data/mapa_desenho.png` (uma classe por bloco) e `data/mapa_desenho.json` (porto, cais da Domini, cachoeira, nomes das ilhas).
+2. `python3 tools/render_mapa_regioes.py` refaz a ilustração do Mapa das Regiões.
+3. Relevo 3D: rode os três passos da seção Relevo 3D (`--exportar-mapa2d`, `gerar_relevo.py`, `--importar-relevo`).
+- Para voltar ao mapa em anel, apague `"desenho"` em `data/mundo.json`. O mapa gerado agora vem do desenho (`"mapa_editavel": false`), e a cena antiga `scenes/mapa/mundo.tscn` ficou sem uso.
+- Teste: `-- --mapa-desenho-teste shots=/tmp/x`

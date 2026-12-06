@@ -6,9 +6,9 @@ func _rodar() -> void:
 	Game.nova_aventura()
 	Game.explorador_id = "gah"
 	Game.definir_inicial("bullmor")
-	Game.biomas_liberados = ["lagoa"]
-	Game.destino = "lagoa"
-	Game.bioma_id = "lagoa"
+	Game.biomas_liberados = ["vale"]
+	Game.destino = "vale"
+	Game.bioma_id = "vale"
 	Game.autosalvar = true
 	Game.salvar()
 	Game.nova_aventura()
@@ -16,7 +16,7 @@ func _rodar() -> void:
 	await esperar(3.0)
 	await passar_dialogos(6.0)
 	var w = cena()
-	var sh := _soltar_selvagem(w, "lagoa", "hostil", Vector2(200, 0))
+	var sh := _soltar_selvagem(w, "vale", "hostil", Vector2(200, 0))
 	w.iniciar_batalha(sh["a"], sh)
 	await esperar(1.2)
 	var bt = w.batalha

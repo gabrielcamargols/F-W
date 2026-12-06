@@ -1,5 +1,5 @@
 {
- "versao_build": "06/12 · ícones do jogo",
+ "versao_build": "06/12 · mapa do desenho",
   "_nota_progressao": "Depois de vencer o chefe, libera o próximo bioma ao lado seguindo ordem_biomas (volta no sentido horário do mapa). PROVISÓRIO: confirmar a ordem com o Gah.",
   "limpeza_2_5d": {"_nota": "Fase de transição para 2,5D: sem árvores e, na cidade, só as casas (lojas, fonte, enfeites e placas saem até ganharem arte nova).", "sem_arvores": true, "so_casas": true},
   "arvores_3d": {
@@ -123,7 +123,7 @@
   }
  },
  "encontros_capim": false,
- "mapa_editavel": true,
+ "mapa_editavel": false,
  "itens": {
   "carta_verde": {
    "nome": "Cartinha Faun Verde",
@@ -319,6 +319,8 @@
     "bonus_defesa": 1,
     "firmeza": 0.3,
     "final": "",
+    "ilha": {"lagoa": "domini"},
+    "_nota_ilha": "Chefe que fica numa ilha (bioma: id da ilha). O da Lagoa fica na Ilha Domini (desenho do Gah); chega-se de barco pelo porto.",
     "_nota_final": "Bioma cujo chefe é o CHEFE FINAL (usa o ícone chefe_final no minimapa, na seta e na luta). Vazio = nenhum ainda (decisão do Gah).",
     "escala_visual": 3.4,
     "alcance_mult": 1.5,
@@ -433,6 +435,8 @@
    "kit": 1,
    "moedas": 25
   },
+  "loot_ilhota": {"carta_amarela": 1, "moedas": 50},
+  "_nota_loot_ilhota": "Segredo da Ilhota (baú único). PROVISÓRIO: confirmar com o Gah o que fica nele.",
   "loot_bau": [
    {
     "frutinha": 2,

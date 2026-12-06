@@ -31,7 +31,7 @@ const NPCS := {
 	"loja": {"nome": "Atendente da Loja", "arte": "npc_loja", "falas": ["Bem-vindo à Loja de Cartas! As prateleiras ainda estão sendo montadas.", "Quando a expedição trouxer cartas novas, é aqui que elas chegam primeiro."]},
 	"trocas": {"nome": "Atendente da Casa de Trocas", "arte": "npc_trocas", "falas": ["Na Casa de Trocas, exploradores trocam cartas e registros de Fauns.", "O balcão abre logo. Guarda as suas cartas repetidas!"]},
 	"arena": {"nome": "Recepcionista da Arena", "arte": "npc_arena", "falas": ["A Arena Faun recebe duelos entre exploradores.", "As inscrições abrem depois da Primeira Expedição. Treine nos biomas até lá!"]},
-	"jardineira": {"nome": "Jardineira", "arte": "npc_jardineira", "falas": ["Cada bioma é cercado. Só se passa pelos portões, onde as trilhas cruzam a cerca.", "Passou do portão, o terreno muda. E os Fauns também. Olhe a cor do estandarte antes de entrar!"]},
+	"jardineira": {"nome": "Jardineira", "arte": "npc_jardineira", "falas": ["Os biomas não se ligam entre si: toda trilha sai daqui da cidade. Os rios separam um do outro.", "Para as ilhas da Lagoa, pegue o barco no porto, ao sul da praça."]},
 	"exploradora": {"nome": "Exploradora", "arte": "npc_exploradora", "falas": ["Vai para a Caldeira? Lá os Fauns de fogo ficam mais fortes, com bônus de habitat.", "Se o seu parceiro não aguentar o calor, volte e tente outro bioma primeiro."]},
 }
 var chunks := {}            # Vector2i -> Node2D (decoração)
@@ -1049,6 +1049,13 @@ func _montar_cidade() -> void:
 		var a := Actor.new().setup(_tex_png("res://assets/cidade/%s.png" % info["arte"]), 118.0)
 		a.position = _centro(n["tile"]) + Vector2(0, 26)
 		mundo.add_child(a)
+	# barcos no píer do porto e nos cais das ilhas (mapa desenhado)
+	for c in _cais_lista():
+		var bq := Actor.new().setup(_tex_png("res://assets/mapa/barco.png"), 70.0)
+		bq.position = _pos_barco(c["tile"])
+		bq.name = "Barco_" + String(c["id"])
+		mundo.add_child(bq)
+		bq.definir_prof(escala_em(bq.position.y))
 
 
 func _jato(fonte: Sprite2D) -> void:
@@ -1093,6 +1100,10 @@ func _montar_interativos() -> void:
 		elif o["tipo"] == "marcador":
 			var pm := _centro(o["tile"])
 			interativos.append({"id": "marcador", "pos": pm, "raio": 60.0, "rotulo": "Ponto de retorno", "acao": _falar.bind("faunpedia", ["Este é o Ponto de Retorno. Se o seu parceiro desmaiar numa batalha, vocês voltam para cá."]), "prompt_pos": pm + Vector2(0, -90)})
+	for c in _cais_lista():
+		var pc := _centro(c["tile"])
+		interativos.append({"id": "barco_" + String(c["id"]), "pos": pc, "raio": 110.0, "rotulo": "Pegar o barco",
+			"acao": _barco.bind(String(c["id"])), "prompt_pos": pc + Vector2(0, -110)})
 	for pl in g.placas:
 		var t: Vector2i = pl["tile"]
 		var bid: String = pl["bioma"]
@@ -1370,6 +1381,71 @@ func _desenhar_minimapa() -> void:
 		var pj := jogador.position / T * esc
 		minimapa.draw_circle(pj, 5.0, Color(0.05, 0.1, 0.2))
 		minimapa.draw_circle(pj, 3.5, Color.WHITE)
+
+
+# ---------------- barco (porto ↔ ilhas) ----------------
+## Píer do porto e cais das ilhas: {id, nome, tile}.
+func _cais_lista() -> Array:
+	var l: Array = []
+	if g.porto.x >= 0:
+		l.append({"id": "porto", "nome": "Porto da cidade", "tile": g.porto})
+	for il in g.ilhas:
+		if il.get("cais", Vector2i(-1, -1)).x >= 0:
+			l.append({"id": il["id"], "nome": il["nome"], "tile": il["cais"]})
+	return l
+
+
+## O barco fica na água ao lado do cais.
+func _pos_barco(t: Vector2i) -> Vector2:
+	for d in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1)]:
+		if _bid(t.x + d.x, t.y + d.y) == "mar":
+			return _centro(t + d) + Vector2(0, 10)
+	return _centro(t) + Vector2(40, 30)
+
+
+func _barco(origem: String) -> void:
+	var ops: Array = []
+	for c in _cais_lista():
+		if c["id"] == origem:
+			continue
+		var sub := "voltar à cidade" if c["id"] == "porto" else ("chefe da Lagoa" if c["id"] == "domini" else ("Lagoa Cristalina" if c["id"] == "lagoa" else "ilha pequena"))
+		ops.append({"chave": c["id"], "rotulo": c["nome"], "sub": sub, "icone": "mapa", "cor": Color.WHITE})
+	if ops.is_empty():
+		return
+	Game.abrir_modal()
+	var sel := SeletorItens.abrir(self, "Barco: para onde?", ops)
+	var k: String = await sel.escolhido
+	Game.fechar_modal()
+	for c in _cais_lista():
+		if c["id"] == k:
+			await viajar_barco(c)
+			return
+
+
+func viajar_barco(c: Dictionary) -> void:
+	var veu := ColorRect.new()
+	veu.color = Color(0.02, 0.05, 0.1, 0.0)
+	veu.size = Vector2(1280, 720)
+	veu.mouse_filter = Control.MOUSE_FILTER_STOP
+	_hud.get_child(0).add_child(veu)
+	_em_cena = true
+	var tw := veu.create_tween()
+	tw.tween_property(veu, "color:a", 1.0, 0.35)
+	await tw.finished
+	var p := _centro(c["tile"]) + Vector2(0, 16)
+	jogador.position = p
+	parceiro.position = p + Vector2(-34, 24)
+	_rastro.clear()
+	_ultimo_tile = _tile(p)
+	_atualizar_chunks(true)
+	_atualizar_zona()
+	_pos_segura = p
+	await get_tree().create_timer(0.25).timeout
+	var tw2 := veu.create_tween()
+	tw2.tween_property(veu, "color:a", 0.0, 0.45)
+	tw2.tween_callback(veu.queue_free)
+	_em_cena = false
+	aviso("%s" % c["nome"])
 
 
 # ---------------- seta para o chefe ----------------

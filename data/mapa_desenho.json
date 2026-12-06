@@ -1,0 +1,55 @@
+{
+ "_nota": "Pontos tirados do desenho do Gah (pixels do print → blocos). Ajuste à vontade.",
+ "porto": [
+  132,
+  145
+ ],
+ "cais_domini": [
+  191,
+  187
+ ],
+ "cachoeira": [
+  125,
+  183
+ ],
+ "nomes": {
+  "domini": [
+   180,
+   193
+  ],
+  "lagoa": [
+   153,
+   168
+  ],
+  "ilhota": [
+   219,
+   194
+  ]
+ },
+ "etiquetas": {
+  "floresta": [
+   399,
+   358
+  ],
+  "vale": [
+   917,
+   358
+  ],
+  "lagoa": [
+   741,
+   502
+  ],
+  "penhascos": [
+   566,
+   218
+  ],
+  "caldeira": [
+   1061,
+   106
+  ],
+  "canion": [
+   390,
+   614
+  ]
+ }
+}

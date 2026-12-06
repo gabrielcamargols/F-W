@@ -107,6 +107,10 @@ func _ready() -> void:
 		add_child(load("res://tests/salvo_combate_teste.gd").new())
 	if "--chefe-acesso-teste" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/chefe_acesso_teste.gd").new())
+	if "--mapa-desenho-teste" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/mapa_desenho_teste.gd").new())
+	if "--arena-chefe-teste" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/arena_chefe_teste.gd").new())
 	if "--nucleo-teste" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/nucleo_teste.gd").new())
 	if "--sprites-teste" in OS.get_cmdline_user_args():

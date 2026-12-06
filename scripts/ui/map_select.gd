@@ -32,14 +32,23 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(UIKit.veu(0.7))
 	UIKit.tela(self, "Mapa das regiões", Rect2(20, 22, 1240, 676), UIKit.COR_VERDE, func(): cancelado.emit(); queue_free())
-	var mapa := UIKit.imagem(GameData.tex("res://assets/mapa_mundi.jpg"), Vector2(1280, 720) * MAPA_ESC)
+	# mapa desenhado (tools/render_mapa_regioes.py) com etiquetas no miolo de cada bioma
+	var etiq := ETIQUETAS
+	var arte := "res://assets/mapa_mundi.jpg"
+	if String(GameData.mundo.get("desenho", "")) != "" and ResourceLoader.exists("res://assets/mapa_regioes.png"):
+		arte = "res://assets/mapa_regioes.png"
+		var pj: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(String(GameData.mundo.get("desenho_pontos", ""))))
+		etiq = {}
+		for k in pj.get("etiquetas", {}):
+			etiq[k] = Vector2(pj["etiquetas"][k][0], pj["etiquetas"][k][1])
+	var mapa := UIKit.imagem(GameData.tex(arte), Vector2(1280, 720) * MAPA_ESC)
 	mapa.position = MAPA_POS
 	add_child(mapa)
 	for i in ids.size():
 		var bid: String = ids[i]
 		var b: Dictionary = GameData.bioma(bid)
 		var c := PanelContainer.new()
-		c.set_meta("centro", MAPA_POS + ETIQUETAS[bid] * MAPA_ESC)
+		c.set_meta("centro", MAPA_POS + etiq.get(bid, ETIQUETAS[bid]) * MAPA_ESC)
 		c.mouse_filter = Control.MOUSE_FILTER_STOP
 		add_child(c)
 		var h := UIKit.hbox(6)

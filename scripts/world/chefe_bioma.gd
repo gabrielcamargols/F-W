@@ -108,12 +108,20 @@ func _lugar_alcancavel(c_b: Vector2, fundo: Vector2) -> Vector2:
 					achou = true
 	var visto := {ini: true}
 	var fila: Array[Vector2i] = [ini]
+	# de barco também se chega: os cais das ilhas contam como ponto de partida
+	for il in w.g.ilhas:
+		var cs: Vector2i = il.get("cais", Vector2i(-1, -1))
+		if cs.x >= 0 and not visto.has(cs):
+			visto[cs] = true
+			fila.append(cs)
+	# chefe numa ilha específica (data/config.json → demo.chefe.ilha: {"lagoa": "domini"})
+	var ilha_alvo := String(GameData.cfg("demo", {}).get("chefe", {}).get("ilha", {}).get(bid, ""))
 	var cand: Array = []
 	var i := 0
 	while i < fila.size():
 		var t: Vector2i = fila[i]
 		i += 1
-		if w._bid(t.x, t.y) == bid:
+		if w._bid(t.x, t.y) == bid and (ilha_alvo == "" or String(w.g.ilha_em(t).get("id", "")) == ilha_alvo):
 			cand.append(t)
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var n: Vector2i = t + d
@@ -128,32 +136,46 @@ func _lugar_alcancavel(c_b: Vector2, fundo: Vector2) -> Vector2:
 		return c_b
 	# mais perto do fundo do bioma primeiro; exige área aberta em volta
 	cand.sort_custom(func(a, b): return _px(a).distance_squared_to(fundo) < _px(b).distance_squared_to(fundo))
-	for k in mini(cand.size(), 600):
+	for k in mini(cand.size(), 2500):
 		var q := _px(cand[k])
-		if _area_livre(q) and _vizinhos_alcancaveis(cand[k]) >= 20:
+		if _area_livre(q) and _vizinhos_alcancaveis(cand[k], 4) >= 76:   # arena de 9×9 blocos quase toda andável
 			return q
 	return _px(cand[0])
 
 
-## Tira árvores 3D de dentro da arena (não cobrem o chefe nem atrapalham a luta).
+## Arena limpa: sem árvores 3D nem pedras, cristais e arbustos no meio da luta.
 func _limpar_arena() -> void:
 	var raio := raio_barreira + 1.5 * T
+	var mudou := false
 	var antes: int = w.g.arvores3d.size()
 	w.g.arvores3d = w.g.arvores3d.filter(func(a): return _px(a["tile"]).distance_to(pos_chefe) > raio)
-	if w.g.arvores3d.size() == antes or w.m3d == null:
+	mudou = w.g.arvores3d.size() != antes
+	var c := Vector2i(pos_chefe / T)
+	var rt := int(ceil(raio / T))
+	for y in range(c.y - rt, c.y + rt + 1):
+		for x in range(c.x - rt, c.x + rt + 1):
+			if _px(Vector2i(x, y)).distance_to(pos_chefe) <= raio and w.ch(x, y) in "o*bT":
+				w.g.por_(x, y, ".")
+				mudou = true
+	if not mudou:
 		return
-	w.m3d._indexar_arvores()
+	if w.m3d:
+		w.m3d._indexar_arvores()
 	for k in w.chunks.keys():
 		var centro_k: Vector2 = (Vector2(k) + Vector2(0.5, 0.5)) * w.CHUNK * T
 		if centro_k.distance_to(pos_chefe) < (w.CHUNK * T) + raio:
-			w.m3d.chunk_removido(k)
-			w.m3d.chunk_criado(k, w.chunks[k])
+			(w.chunks[k] as Node).queue_free()
+			w.chunks.erase(k)
+			if w.m3d:
+				w.m3d.chunk_removido(k)
+	if w.jogador:
+		w._atualizar_chunks(true)
 
 
-func _vizinhos_alcancaveis(t: Vector2i) -> int:
+func _vizinhos_alcancaveis(t: Vector2i, r := 2) -> int:
 	var n := 0
-	for dy in range(-2, 3):
-		for dx in range(-2, 3):
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
 			if alcancaveis.has(t + Vector2i(dx, dy)):
 				n += 1
 	return n

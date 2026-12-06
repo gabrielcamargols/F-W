@@ -5,9 +5,20 @@
   "raio_cidade": 22,
   "raio_anel": 0.3,
   "raio_ilha": 0.47,
-  "biomas": {"vale": 0, "lagoa": 55, "canion": 125, "floresta": 180, "penhascos": -125, "caldeira": -55},
-  "trilha_anel": true,
+  "biomas": {
+    "vale": 0,
+    "lagoa": 55,
+    "canion": 125,
+    "floresta": 180,
+    "penhascos": -125,
+    "caldeira": -55
+  },
+  "trilha_anel": false,
   "perguntar_no_portao": true,
   "chance_encontro_capim": 0.1,
-  "passos_de_graca": 3
+  "passos_de_graca": 3,
+  "desenho": "res://data/mapa_desenho.png",
+  "desenho_pontos": "res://data/mapa_desenho.json",
+  "raio_cidade_desenho": 17,
+  "_nota_desenho": "Mapa feito a partir do desenho do Gah (tools/mapa_do_desenho.py → data/mapa_desenho.png). Para voltar ao mapa em anel, apague 'desenho'. Só se passa de um bioma a outro pela cidade; ilhas por barco no porto."
 }

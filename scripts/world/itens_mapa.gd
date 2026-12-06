@@ -19,6 +19,7 @@ var _rng := RandomNumberGenerator.new()
 func setup(p_w) -> void:
 	w = p_w
 	_colocar_baus()
+	_bau_ilhota()
 	_ligar_cidade()
 	var cl := CanvasLayer.new()
 	cl.layer = 5
@@ -71,6 +72,45 @@ func _colocar_baus() -> void:
 				a.modulate = Color(0.55, 0.5, 0.45)
 			w.interativos.append({"id": "bau_" + chave, "pos": postos[i], "raio": 80.0, "rotulo": "Abrir baú",
 				"acao": _abrir_bau.bind(b), "ativo": func(): return not Game.baus_abertos.has(chave), "prompt_pos": postos[i] + Vector2(0, -90)})
+
+
+## Segredo da Ilhota (mapa desenhado): um baú com loot próprio (itens_regras.loot_ilhota).
+func _bau_ilhota() -> void:
+	var k: int = w.g._ilha_id("ilhota") if w.g.has_method("_ilha_id") else -1
+	if k <= 0:
+		return
+	var soma := Vector2.ZERO
+	var n := 0
+	for i in w.g.W * w.g.H:
+		if w.g.ilha_de[i] == k:
+			soma += Vector2(i % w.g.W, i / w.g.W)
+			n += 1
+	if n == 0:
+		return
+	var c := Vector2i((soma / n).round())
+	var melhor := Vector2.INF
+	for r in range(0, 8):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var t := c + Vector2i(dx, dy)
+				var p := Vector2(t.x * T + T / 2.0, t.y * T + T / 2.0)
+				if melhor == Vector2.INF and w.g.ilha_de[t.y * w.g.W + t.x] == k and w.ch(t.x, t.y) in ".,\"" and w.livre(p):
+					melhor = p
+	if melhor == Vector2.INF:
+		return
+	var chave := "ilhota_segredo"
+	var a := Actor.new()
+	a.setup(load("res://assets/itens/bau.png"), 64.0)
+	a.position = melhor
+	a.name = "Bau_" + chave
+	w.mundo.add_child(a)
+	a.definir_prof(w.escala_em(melhor.y))
+	var b := {"chave": chave, "pos": melhor, "a": a, "loot": Game.regra("loot_ilhota", {"moedas": 50})}
+	baus.append(b)
+	if Game.baus_abertos.has(chave):
+		a.modulate = Color(0.55, 0.5, 0.45)
+	w.interativos.append({"id": "bau_" + chave, "pos": melhor, "raio": 80.0, "rotulo": "Abrir baú",
+		"acao": _abrir_bau.bind(b), "ativo": func(): return not Game.baus_abertos.has(chave), "prompt_pos": melhor + Vector2(0, -90)})
 
 
 func _abrir_bau(b: Dictionary) -> void:

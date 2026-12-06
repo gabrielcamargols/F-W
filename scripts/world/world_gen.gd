@@ -36,6 +36,11 @@ var cfg: Dictionary
 var semente := 0
 var r_cid := 22.0
 var relevo: Relevo   # relevo 2,5D (Terrain3D), quando existir
+# mapa a partir do desenho do Gah (data/mapa_desenho.png): ilhas, cais e porto
+var ilhas: Array = []        # {id, nome, cais: Vector2i (bloco de terra onde o barco encosta)}
+var ilha_de := PackedByteArray()   # por bloco: 0 continente/mar, k = ilhas[k - 1]
+var porto := Vector2i(-1, -1)      # ponta do píer do porto (bloco onde se pega o barco)
+var _so_na_cidade := false         # prédio só entra se couber inteiro na cidade
 
 
 func ch(x: int, y: int) -> String:
@@ -173,6 +178,9 @@ func _ruido(seed_off: int, freq: float, oct := 3) -> FastNoiseLite:
 
 func gerar(p_cfg: Dictionary) -> void:
 	cfg = p_cfg
+	if String(cfg.get("desenho", "")) != "" and ResourceLoader.exists(String(cfg["desenho"])):
+		_gerar_desenho()
+		return
 	semente = int(cfg.get("semente", 2026))
 	W = int(cfg.get("tamanho", 256))
 	H = W
@@ -321,6 +329,9 @@ func _limpar_fronteiras() -> void:
 				terreno[i] = ".".unicode_at(0)
 
 
+var _portao_so_cidade := false   # mapa desenhado: só se passa de um bioma a outro pela cidade
+
+
 func _divisa(a: int, b: int) -> bool:
 	return a != b and a != MAR and b != MAR
 
@@ -347,9 +358,11 @@ func _cercar() -> void:
 		for x in W:
 			var b := bi(x, y)
 			if x > 0 and _divisa(bi(x - 1, y), b):
-				borda_v[y * W + x] = 2 if _abre(x - 1, y, x, y) else 1
+				var pode := not _portao_so_cidade or bi(x - 1, y) == 0 or b == 0
+				borda_v[y * W + x] = 2 if pode and _abre(x - 1, y, x, y) else 1
 			if y > 0 and _divisa(bi(x, y - 1), b):
-				borda_h[y * W + x] = 2 if _abre(x, y - 1, x, y) else 1
+				var pode2 := not _portao_so_cidade or bi(x, y - 1) == 0 or b == 0
+				borda_h[y * W + x] = 2 if pode2 and _abre(x, y - 1, x, y) else 1
 	_derivar_portoes()
 
 
@@ -553,6 +566,11 @@ func _disco(cx: int, cy: int, r: float, c: String) -> void:
 func _predio(tipo: String, cx: int, base_y: int, w: int, h: int) -> Vector2i:
 	var x0 := cx - w / 2
 	var y0 := base_y - h + 1
+	if _so_na_cidade:
+		for y in range(y0 - 1, y0 + h + 2):
+			for x in range(x0 - 1, x0 + w + 1):
+				if bi(x, y) != 0:
+					return Vector2i(cx, base_y + 1)   # não cabe (mar ou outro bioma): fica sem
 	_bloquear_ret(x0, y0, w, h)
 	var porta := Vector2i(cx, base_y + 1)
 	predios.append({"tipo": tipo, "x0": x0, "y0": y0, "larg": w, "alt": h, "porta": porta})
@@ -724,6 +742,11 @@ func _garantir_conexao() -> void:
 	vis.resize(W * H)
 	var fila: Array[Vector2i] = [inicio]
 	vis[inicio.y * W + inicio.x] = 1
+	for il in ilhas:   # ilhas: chega-se de barco, então o cais também é ponto de partida
+		var c: Vector2i = il.get("cais", Vector2i(-1, -1))
+		if c.x >= 0:
+			vis[c.y * W + c.x] = 1
+			fila.append(c)
 	var dirs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 	var k := 0
 	while k < fila.size():
@@ -740,3 +763,350 @@ func _garantir_conexao() -> void:
 	for i in W * H:
 		if vis[i] == 0 and ANDAVEL.contains(char(terreno[i])):
 			terreno[i] = ("H" if bioma[i] == 0 else "#").unicode_at(0)
+
+
+# =====================================================================
+# Mapa desenhado (data/mapa_desenho.png, feito por tools/mapa_do_desenho.py)
+# Classes: 0 cidade, 1 floresta, 2 vale, 3 lagoa, 4 penhascos, 5 caldeira, 6 canion,
+#          7 mar, 8 rio/lago, 9 areia, 10 rocha. Só se passa de um bioma a outro pela cidade.
+# =====================================================================
+const DIRS4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+
+
+func _gerar_desenho() -> void:
+	var tex: Texture2D = load(String(cfg["desenho"]))
+	var img := tex.get_image()
+	if img.is_compressed():
+		img.decompress()
+	var pontos: Dictionary = {}
+	var pj := String(cfg.get("desenho_pontos", ""))
+	if pj != "" and FileAccess.file_exists(pj):
+		pontos = JSON.parse_string(FileAccess.get_file_as_string(pj))
+	W = img.get_width()
+	H = img.get_height()
+	terreno.resize(W * H)
+	bioma.resize(W * H)
+	ilha_de.resize(W * H)
+	ilha_de.fill(0)
+	var cls := PackedByteArray()
+	cls.resize(W * H)
+	for y in H:
+		for x in W:
+			cls[y * W + x] = int(round(img.get_pixel(x, y).r * 255.0))
+	var n_elev := _ruido(1, 0.045)
+	var n_capim := _ruido(3, 0.08, 2)
+	var n_mata := _ruido(5, 0.1, 2)
+	# cidade: centro da mancha branca; disco do tamanho da praça (config raio_cidade)
+	var soma := Vector2.ZERO
+	var nc := 0
+	for i in W * H:
+		if cls[i] == 0:
+			soma += Vector2(i % W, i / W)
+			nc += 1
+	centro = Vector2i((soma / maxf(1, nc)).round())
+	r_cid = float(cfg.get("raio_cidade_desenho", 17))
+	for y in H:
+		for x in W:
+			var i := y * W + x
+			var k := cls[i]
+			if Vector2(x, y).distance_to(Vector2(centro)) < r_cid:
+				k = 0
+			match k:
+				0:
+					bioma[i] = 0
+					terreno[i] = "g".unicode_at(0)
+				7:
+					bioma[i] = MAR
+					terreno[i] = "~".unicode_at(0)
+				8:
+					bioma[i] = 255   # decide depois (bioma da margem)
+					terreno[i] = "~".unicode_at(0)
+				9:
+					bioma[i] = 3
+					terreno[i] = ".".unicode_at(0)
+				10:
+					bioma[i] = 3
+					terreno[i] = "#".unicode_at(0)
+				_:
+					bioma[i] = k
+					var tc := _terreno_bioma(BIOMAS[k], x, y, n_elev.get_noise_2d(x, y), n_capim.get_noise_2d(x, y), n_mata.get_noise_2d(x, y))
+					if tc == "~":
+						tc = "."   # lagos e rios só onde o desenho tem
+					terreno[i] = tc.unicode_at(0)
+	_bioma_dos_rios()
+	# as ilhas da lagoa não encostam no continente: canal de mar de 2 blocos entre elas
+	var perto := PackedByteArray()
+	perto.resize(W * H)
+	for i in W * H:
+		if bioma[i] != MAR and bioma[i] != 3:
+			for dy in range(-2, 3):
+				for dx in range(-2, 3):
+					var x := i % W + dx
+					var y := i / W + dy
+					if x >= 0 and y >= 0 and x < W and y < H:
+						perto[y * W + x] = 1
+	for i in W * H:
+		if bioma[i] == 3 and perto[i] == 1:
+			bioma[i] = MAR
+			terreno[i] = "~".unicode_at(0)
+	_achar_ilhas(pontos)
+	# centros: miolo da maior mancha de cada bioma no continente (lagoa: a ilha grande)
+	for k in range(1, 7):
+		var sm := Vector2.ZERO
+		var nn := 0
+		for i in W * H:
+			if bioma[i] == k and (ilha_de[i] == 0 or k == 3) and char(terreno[i]) != "~":
+				if k == 3 and ilha_de[i] != _ilha_id("lagoa"):
+					continue
+				sm += Vector2(i % W, i / W)
+				nn += 1
+		if nn > 0:
+			centros[BIOMAS[k]] = _mais_perto_do_bioma(Vector2i((sm / nn).round()), k)
+	var angs := {}
+	for bid in centros:
+		angs[bid] = rad_to_deg((Vector2(centros[bid]) - Vector2(centro)).angle())
+	cfg = cfg.duplicate()
+	cfg["biomas"] = angs
+	_limpar_fronteiras()
+	_so_na_cidade = true
+	_cidade()
+	_so_na_cidade = false
+	for bid in centros:
+		if bid != "lagoa":
+			_estrada_bfs(bid)
+	_porto(pontos)
+	_portao_so_cidade = true
+	_cercar()
+	_garantir_conexao()
+
+
+## Rio/lago desenhado fica com o bioma da margem (o mais perto).
+func _bioma_dos_rios() -> void:
+	var fila: Array[Vector2i] = []
+	for i in W * H:
+		if bioma[i] != 255 and bioma[i] != MAR:
+			fila.append(Vector2i(i % W, i / W))
+	var k := 0
+	while k < fila.size():
+		var t: Vector2i = fila[k]
+		k += 1
+		var b: int = bioma[t.y * W + t.x]
+		for d in DIRS4:
+			var n: Vector2i = t + d
+			if n.x < 0 or n.y < 0 or n.x >= W or n.y >= H:
+				continue
+			if bioma[n.y * W + n.x] == 255:
+				bioma[n.y * W + n.x] = b if b != 0 else 1
+				fila.append(n)
+	for i in W * H:
+		if bioma[i] == 255:
+			bioma[i] = MAR
+
+
+## Ilhas: terra que não se liga ao continente (cidade) a pé. Nomes pelos pontos do desenho.
+func _achar_ilhas(pontos: Dictionary) -> void:
+	var comp := PackedInt32Array()
+	comp.resize(W * H)
+	comp.fill(-1)
+	var tam: Array = []
+	var cid := 0
+	for i in W * H:
+		if bioma[i] == MAR or comp[i] >= 0:
+			continue
+		var fila: Array[Vector2i] = [Vector2i(i % W, i / W)]
+		comp[i] = cid
+		var k := 0
+		while k < fila.size():
+			var t: Vector2i = fila[k]
+			k += 1
+			for d in DIRS4:
+				var n: Vector2i = t + d
+				if n.x < 0 or n.y < 0 or n.x >= W or n.y >= H:
+					continue
+				var j := n.y * W + n.x
+				if bioma[j] != MAR and comp[j] < 0:
+					comp[j] = cid
+					fila.append(n)
+		tam.append(fila.size())
+		cid += 1
+	var cont := comp[centro.y * W + centro.x]
+	var nomes: Dictionary = pontos.get("nomes", {})
+	var rotulo := {"lagoa": "Ilha da Lagoa", "domini": "Ilha Domini", "ilhota": "Ilhota"}
+	ilhas = []
+	for id in nomes:
+		var p := Vector2i(int(nomes[id][0]), int(nomes[id][1]))
+		# componente de terra (que não seja só rocha) mais perto do ponto do nome
+		var melhor := -1
+		var md := INF
+		for r in range(0, 14):
+			for dy in range(-r, r + 1):
+				for dx in range(-r, r + 1):
+					var q := p + Vector2i(dx, dy)
+					if q.x < 0 or q.y < 0 or q.x >= W or q.y >= H:
+						continue
+					var c := comp[q.y * W + q.x]
+					if c < 0 or c == cont or tam[c] < 20:
+						continue
+					var dd := Vector2(q - p).length()
+					if dd < md:
+						md = dd
+						melhor = c
+			if melhor >= 0:
+				break
+		if melhor < 0:
+			continue
+		ilhas.append({"id": id, "nome": rotulo.get(id, id), "comp": melhor})
+		for i in W * H:
+			if comp[i] == melhor:
+				ilha_de[i] = ilhas.size()
+	# rochas soltas e terra que sobrou fora do continente: só cenário
+	for i in W * H:
+		if bioma[i] != MAR and comp[i] != cont and ilha_de[i] == 0:
+			terreno[i] = "#".unicode_at(0)
+
+
+func _ilha_id(id: String) -> int:
+	for k in ilhas.size():
+		if ilhas[k]["id"] == id:
+			return k + 1
+	return -1
+
+
+func ilha_em(t: Vector2i) -> Dictionary:
+	if t.x < 0 or t.y < 0 or t.x >= W or t.y >= H or ilha_de.is_empty():
+		return {}
+	var k := ilha_de[t.y * W + t.x]
+	return ilhas[k - 1] if k > 0 else {}
+
+
+func _mais_perto_do_bioma(p: Vector2i, k: int) -> Vector2i:
+	for r in range(0, 40):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var q := p + Vector2i(dx, dy)
+				if q.x >= 0 and q.y >= 0 and q.x < W and q.y < H and bioma[q.y * W + q.x] == k and ANDAVEL.contains(ch(q.x, q.y)):
+					return q
+	return p
+
+
+## Estrada da cidade até o miolo do bioma, sem sair da cidade nem do bioma e sem cruzar água.
+## Caminho mais curto de verdade (custo 10 reto / 14 diagonal) e depois suavizado.
+func _estrada_bfs(bid: String) -> void:
+	var k := BIOMAS.find(bid)
+	var alvo: Vector2i = centros[bid]
+	var dist := {centro: 0}
+	var prev := {centro: centro}
+	var baldes := {0: [centro]}
+	var custo := 0
+	var achou := false
+	var vizinhos := [[Vector2i(1, 0), 10], [Vector2i(-1, 0), 10], [Vector2i(0, 1), 10], [Vector2i(0, -1), 10],
+		[Vector2i(1, 1), 14], [Vector2i(-1, 1), 14], [Vector2i(1, -1), 14], [Vector2i(-1, -1), 14]]
+	var max_custo := W * 40
+	while custo < max_custo and not achou:
+		if not baldes.has(custo):
+			custo += 1
+			continue
+		var lista: Array = baldes[custo]
+		baldes.erase(custo)
+		for t in lista:
+			if dist.get(t, 1 << 30) < custo:
+				continue
+			if t == alvo:
+				achou = true
+				break
+			for v in vizinhos:
+				var n: Vector2i = t + v[0]
+				if n.x < 1 or n.y < 1 or n.x >= W - 1 or n.y >= H - 1:
+					continue
+				var b := bi(n.x, n.y)
+				if (b != 0 and b != k) or ch(n.x, n.y) == "~" or ilha_de[n.y * W + n.x] != 0:
+					continue
+				# longe da borda com outro bioma (a estrada não corre colada na cerca)
+				var c2: int = custo + v[1] + (6 if _perto_de_outro(n, k) else 0)
+				if c2 < dist.get(n, 1 << 30):
+					dist[n] = c2
+					prev[n] = t
+					if not baldes.has(c2):
+						baldes[c2] = []
+					baldes[c2].append(n)
+		custo += 1
+	if not achou:
+		push_warning("estrada: %s não alcançado pela cidade" % bid)
+		return
+	var cam: Array = []
+	var t2 := alvo
+	while t2 != centro:
+		cam.append(Vector2(t2))
+		t2 = prev[t2]
+	cam.append(Vector2(centro))
+	cam.reverse()
+	var pts: Array = []
+	for i in range(0, cam.size(), 5):
+		if Vector2(cam[i]).distance_to(Vector2(centro)) >= 7.0:
+			pts.append(cam[i])
+	pts.append(cam[-1])
+	if pts.size() >= 2:
+		_tracar(pts, bid)
+
+
+func _perto_de_outro(t: Vector2i, k: int) -> bool:
+	for dy in range(-3, 4, 3):
+		for dx in range(-3, 4, 3):
+			var b := bi(t.x + dx, t.y + dy)
+			if b != k and b != 0:
+				return true
+	return false
+
+
+## Porto: píer de 2 blocos da borda da cidade até o ponto do desenho. Cais das ilhas: terra da ilha
+## mais perto do ponto marcado (Domini) ou do porto.
+func _porto(pontos: Dictionary) -> void:
+	if not pontos.has("porto"):
+		return
+	var alvo := Vector2i(int(pontos["porto"][0]), int(pontos["porto"][1]))
+	var dir := (Vector2(alvo) - Vector2(centro)).normalized()
+	var ini := Vector2(centro) + dir * (r_cid - 3.0)
+	var fim := Vector2(centro) + dir * maxf(r_cid + 7.0, Vector2(alvo).distance_to(Vector2(centro)) + 3.0)
+	var passos := int(ini.distance_to(fim) * 2.0)
+	var perp := dir.orthogonal()
+	for s in passos + 1:
+		var p := ini.lerp(fim, float(s) / maxi(1, passos))
+		for o in [-0.5, 0.5]:
+			var t := Vector2i((p + perp * o).round())
+			if t.x < 0 or t.y < 0 or t.x >= W or t.y >= H:
+				continue
+			var i := t.y * W + t.x
+			bioma[i] = 0
+			terreno[i] = ".".unicode_at(0)
+	porto = Vector2i(fim.round())
+	if bioma[porto.y * W + porto.x] != 0:
+		porto = Vector2i((fim - dir).round())
+	objetos.append({"tipo": "cais", "tile": porto, "bloqueia": false, "chao": true})
+	for il in ilhas:
+		var ref := Vector2(porto)
+		if il["id"] == "domini" and pontos.has("cais_domini"):
+			ref = Vector2(int(pontos["cais_domini"][0]), int(pontos["cais_domini"][1]))
+		var melhor := Vector2i(-1, -1)
+		var md := INF
+		var kk := _ilha_id(il["id"])
+		for i in W * H:
+			if ilha_de[i] != kk or not ANDAVEL.contains(char(terreno[i])):
+				continue
+			var t2 := Vector2i(i % W, i / W)
+			# na costa: algum vizinho é mar
+			var costa := false
+			for d in DIRS4:
+				if bi(t2.x + d.x, t2.y + d.y) == MAR:
+					costa = true
+			if not costa:
+				continue
+			var dd := Vector2(t2).distance_to(ref)
+			if dd < md:
+				md = dd
+				melhor = t2
+		il["cais"] = melhor
+		if melhor.x >= 0:
+			objetos.append({"tipo": "cais", "tile": melhor, "bloqueia": false, "chao": true})
+			# trilha do cais até o miolo da ilha da Lagoa
+			if il["id"] == "lagoa" and centros.has("lagoa"):
+				_tracar([Vector2(melhor), Vector2(centros["lagoa"])], "lagoa")

@@ -7,8 +7,8 @@ func _rodar() -> void:
 	Game.nova_aventura()
 	Game.explorador_id = "gah"
 	Game.definir_inicial("bullmor")
-	Game.biomas_liberados = ["lagoa"]
-	Game.destino = "lagoa"
+	Game.biomas_liberados = ["vale"]
+	Game.destino = "vale"
 	Game.visitou_mapa = true
 	Game.tutorial_bioma_visto = true
 	Game.lutas = 1
@@ -16,10 +16,10 @@ func _rodar() -> void:
 	await esperar(2.0)
 	var w = cena()
 	await passar_dialogos(6.0)
-	w.teleportar_bioma("lagoa")
+	w.teleportar_bioma("vale")
 	await esperar(1.0)
 	await passar_dialogos(6.0)
-	var sh := _soltar_selvagem(w, "lagoa", "hostil", Vector2(200, 0))
+	var sh := _soltar_selvagem(w, "vale", "hostil", Vector2(200, 0))
 	w.iniciar_batalha(sh["a"], sh)
 	await esperar(1.2)
 	var bt = w.batalha

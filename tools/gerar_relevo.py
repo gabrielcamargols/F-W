@@ -30,7 +30,7 @@ ch = lambda c: ord(c)
 rng = np.random.default_rng(1234)
 yy, xx = np.mgrid[0:W, 0:W].astype(np.float32)
 land = b != 7
-road = t == ch(",")
+road = (t == ch(",")) | ((b == 0) & (t == ch(".")) & bool(d.get("desenho", False)))  # no mapa desenhado, caminhos da cidade também
 
 
 def fbm(seed, escala, oct=4):
@@ -98,6 +98,16 @@ h = h + crista
 # ---------------- costa e praias ----------------
 praia = P["praia"]
 c_costa = np.where(b == 4, sstep(0, 1.8, d_mar), sstep(0, praia, d_mar))
+DESENHO = bool(d.get("desenho", False))
+PT_DES = {}
+if DESENHO:
+    _pj = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "mapa_desenho.json")
+    if os.path.exists(_pj):
+        PT_DES = json.load(open(_pj))
+    if "cachoeira" in PT_DES:
+        cx_, cy_ = PT_DES["cachoeira"]
+        perto_c = (np.hypot(xx - cx_, yy - cy_) < 9) & (b == 6)
+        c_costa = np.where(perto_c, sstep(0, 1.0, d_mar), c_costa)   # paredão direto no mar
 h = np.where(land, 0.18 + (h - 0.18) * c_costa, P["mar_fundo"] - 0.22 * np.minimum(d_terra, 8))
 
 # ---------------- lagos e lava (água existente do mapa 2D) ----------------
@@ -106,6 +116,16 @@ lava0 = agua0 & (b == 5)
 cratera = (dv < P["cratera"] - 1.0) & (b == 5)
 lava0 |= cratera
 agua0 = agua0 & ~lava0
+rio_d = np.zeros((W, W), bool)
+if DESENHO:
+    # água desenhada que encosta no mar = rio (corre até o mar); a que não encosta = lago
+    _lw, _nw = nd.label(agua0)
+    _toca = nd.binary_dilation(~land, iterations=1)
+    for _i in range(1, _nw + 1):
+        _c = _lw == _i
+        if (_c & _toca).any():
+            rio_d |= _c
+    agua0 = agua0 & ~rio_d
 
 # ---------------- estradas: altura suave (rampas) ----------------
 rf = road.astype(np.float32)
@@ -209,6 +229,10 @@ rios_def.append(((6, centros["canion"], 40, 50), mar))
 rios_def.append(((1, centros["floresta"], 50, 46), None, 1))
 rios_def.append(((2, centros["vale"], 40, 50), None, 1))
 
+if DESENHO:
+    rios_def = []
+
+
 def suavizar(path, alvo):
     """Tira o jeito de escada do caminho em grade: suaviza, faz serpentear e rasteriza de volta."""
     P_ = np.array(path, np.float32)
@@ -288,6 +312,69 @@ for rd in rios_def:
     nv_viz = nd.minimum_filter(np.where(np.isnan(nivel), 99.0, nivel), 3)
     h = np.where(mg & (nv_viz < 50), np.maximum(h, nv_viz + 0.12), h)
 
+# ---------------- rios desenhados (mapa do Gah) ----------------
+if DESENHO and rio_d.any():
+    from collections import deque
+    dist_r = np.full((W, W), -1, np.int32)
+    fila = deque()
+    toca_mar = nd.binary_dilation(~land, iterations=1)
+    for (y_, x_) in zip(*np.nonzero(rio_d & toca_mar)):
+        dist_r[y_, x_] = 0; fila.append((x_, y_))
+    while fila:
+        x_, y_ = fila.popleft()
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            X, Y = x_ + dx, y_ + dy
+            if 0 <= X < W and 0 <= Y < W and rio_d[Y, X] and dist_r[Y, X] < 0:
+                dist_r[Y, X] = dist_r[y_, x_] + 1; fila.append((X, Y))
+    margem_h = np.where(land & ~rio_d & ~agua0, h, np.nan)
+    loc = nd.generic_filter(np.nan_to_num(margem_h, nan=99.0), np.min, size=5, mode='nearest') - 0.3
+    loc = np.where(loc > 90, h - 0.3, loc)
+    lvl_r = np.full((W, W), np.nan, np.float32)
+    ordem = np.argsort(np.where(dist_r >= 0, dist_r, 1 << 30), axis=None)
+    for idx in ordem:
+        y_, x_ = divmod(int(idx), W)
+        if dist_r[y_, x_] < 0: break
+        if dist_r[y_, x_] == 0:
+            lvl_r[y_, x_] = max(0.05, min(loc[y_, x_], 0.25)); continue
+        pais = [(x_ + dx, y_ + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                if 0 <= x_ + dx < W and 0 <= y_ + dy < W and dist_r[y_ + dy, x_ + dx] == dist_r[y_, x_] - 1]
+        px_, py_ = pais[0]
+        base_l = lvl_r[py_, px_]
+        lv = max(float(loc[y_, x_]), float(base_l))
+        if lv - base_l > 0.7:
+            cachoeiras.append({"de": [int(x_), int(y_)], "para": [int(px_), int(py_)], "topo": round(lv, 3), "base": round(float(base_l), 3)})
+        elif lv - base_l > 0.12:
+            lv = base_l + 0.12   # corredeira: sobe devagar
+        lvl_r[y_, x_] = lv
+    cel = ~np.isnan(lvl_r)
+    nivel[cel] = lvl_r[cel]; tipo_agua[cel] = 3; rio |= cel
+    h = np.where(cel, np.minimum(h, lvl_r - 0.45), h)
+    mg = nd.binary_dilation(cel, iterations=1) & ~cel & land & ~road
+    nv_viz = nd.minimum_filter(np.where(np.isnan(nivel), 99.0, nivel), 3)
+    h = np.where(mg & (nv_viz < 50), np.maximum(h, nv_viz + 0.12), h)
+# ---------------- cachoeira desenhada: riacho curto no alto do cânion que cai no mar ----------------
+if DESENHO and "cachoeira" in PT_DES and not any(np.hypot(c["de"][0] - PT_DES["cachoeira"][0], c["de"][1] - PT_DES["cachoeira"][1]) < 9 for c in cachoeiras):
+    cx_, cy_ = PT_DES["cachoeira"]
+    cand = np.argwhere((b == 6) & land & (d_mar <= 1.5) & (np.hypot(xx - cx_, yy - cy_) < 10))
+    if len(cand):
+        k = np.argmin(np.hypot(cand[:, 1] - cx_, cand[:, 0] - cy_))
+        y_, x_ = map(int, cand[k])
+        cam_r = [(x_, y_)]
+        for _ in range(9):   # sobe para dentro (longe do mar), pelo cânion
+            x0_, y0_ = cam_r[-1]
+            viz_ = [(x0_ + dx, y0_ + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                    if 0 <= x0_ + dx < W and 0 <= y0_ + dy < W and b[y0_ + dy, x0_ + dx] == 6 and (x0_ + dx, y0_ + dy) not in cam_r and not road[y0_ + dy, x0_ + dx]]
+            if not viz_: break
+            cam_r.append(max(viz_, key=lambda q: d_mar[q[1], q[0]]))
+        lv = float(min(h[q[1], q[0]] for q in cam_r)) - 0.3
+        mar_v = [(x_ + dx, y_ + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if 0 <= x_ + dx < W and 0 <= y_ + dy < W and not land[y_ + dy, x_ + dx]]
+        for (X, Y) in cam_r:
+            nivel[Y, X] = lv; tipo_agua[Y, X] = 3; rio[Y, X] = True
+            h[Y, X] = min(h[Y, X], lv - 0.45)
+        if mar_v and lv > 0.7:
+            cachoeiras.append({"de": [x_, y_], "para": [int(mar_v[0][0]), int(mar_v[0][1])], "topo": round(lv, 3), "base": 0.0})
+        print("cachoeira desenhada em", (x_, y_), "altura %.2f" % lv)
+
 # ---------------- caminhabilidade ----------------
 agua = ~np.isnan(nivel) & land
 viz = [np.roll(h, s, a) for s, a in ((1, 0), (-1, 0), (1, 1), (-1, 1))]
@@ -305,14 +392,36 @@ mata &= ~nd.binary_dilation(agua, iterations=1)
 novo[mata] = TT("T")
 # nada de árvore/pedra no meio da passagem
 novo[(d_estrada < 1.5) & np.isin(novo, [ch("T"), ch("o"), ch("b"), ch("*")]) & (b != 0)] = TT(".")
+# mapa desenhado: entre dois biomas (sem ser a cidade) não se passa; só pela cidade
+if DESENHO:
+    divisa = np.zeros((W, W), bool)
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        bv_ = np.roll(np.roll(b, dy, 0), dx, 1)
+        divisa |= (b != bv_) & (b != 0) & (bv_ != 0) & (b != 7) & (bv_ != 7)
+    divisa &= land & ~agua
+    novo[divisa & (novo != ch(","))] = TT("#")
+    # trilha colada na divisa: o lado do outro bioma vira paredão também
+    viz_r = nd.binary_dilation(road, iterations=1) & divisa & ~road
+    novo[viz_r] = TT("#")
 # acessível a partir da cidade
 andavel = np.isin(novo, [ch(c) for c in ".,\"g"])
 y0, x0 = d["inicio"][1], d["inicio"][0]
+SEMENTES = [(x0, y0)] + [tuple(c) for c in d.get("cais", []) if c[0] >= 0]
+for (sx_, sy_) in SEMENTES:
+    andavel[sy_, sx_] = True
+
+
+def alcance(lab_):
+    m_ = np.zeros((W, W), bool)
+    for (sx_, sy_) in SEMENTES:
+        if lab_[sy_, sx_] > 0:
+            m_ |= lab_ == lab_[sy_, sx_]
+    return m_
 # pinguelas: onde o rio isola um pedaço de chão, abre uma travessia (ponte de madeira)
 cruz = rio & ~road
 for _ in range(40):
     lab, _n = nd.label(andavel)
-    alc = lab == lab[y0, x0]
+    alc = alcance(lab)
     com_rio = nd.label(andavel | cruz)[0]
     alvo_c = (com_rio == com_rio[y0, x0]) & andavel & ~alc
     tam = nd.sum(np.ones_like(lab), lab, range(_n + 1))
@@ -344,9 +453,11 @@ for _ in range(40):
 # corta uma rampa suave no barranco até o chão já alcançável
 rampas = np.zeros((W, W), bool)
 proibido = agua | (novo == ch("H")) | ~land | (b == 0)
+if DESENHO:
+    proibido |= divisa | nd.binary_dilation(divisa, iterations=1)
 for _ in range(80):
     lab, _n = nd.label(andavel)
-    alc = lab == lab[y0, x0]
+    alc = alcance(lab)
     iso = andavel & ~alc & land
     if not iso.any(): break
     tam = np.bincount(lab[iso])
@@ -397,7 +508,7 @@ for _ in range(80):
             andavel[y_, x_] = True; rampas[y_, x_] = True
             novo[y_, x_] = TT(".")
 lab, _ = nd.label(andavel)
-alc = lab == lab[y0, x0]
+alc = alcance(lab)
 print("rampas/trilhas abertas:", int(rampas.sum()), "células")
 novo[andavel & ~alc & land] = TT("#")
 for k in range(1, 7):
