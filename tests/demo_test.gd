@@ -26,6 +26,11 @@ func _rodar() -> void:
 	var w = cena()
 	ok(w.jogador.sprite.texture.resource_path in [GameData.exploradores[ex]["arte"], GameData.exploradores[ex].get("folha", "")], "personagem controlado usa a arte de %s" % ex)
 	await esperar(0.9)
+	# 1) licença: o explorador fala com o Dr. Felps
+	ok(w.etapa == "licenca" and w._obj_completo == "Fale com o Dr. Felps", "objetivo: fale com o Dr. Felps")
+	ok(await andar(Vector2(640, 540)), "chegou perto do Felps")
+	await tecla("interagir")
+	await esperar(0.9)
 	var d := ui_no(DialogueBox)
 	ok(d != null and d.get_node_or_null("Licenca") != null, "licença exibida na entrega")
 	if d:
@@ -33,26 +38,31 @@ func _rodar() -> void:
 		await foto("lab_licenca")
 	await passar_dialogos()
 	await esperar(1.5)
-	ok(w.etapa == "mesa", "controle devolvido após Felps (etapa mesa)")
-	ok(await andar(Vector2(640, 470)), "andou até a mesa")
+	ok(w.etapa == "mesa" and w._obj_completo == "Escolha sua carta inicial", "depois da licença: escolha sua carta inicial")
+	ok(await andar(Vector2(640, 470)), "andou até a bancada")
 	await foto("lab_mesa_prompt")
 	await tecla("interagir")
-	await passar_dialogos()
+	await esperar(0.4)
+	var sel := ui_no(BancadaCartas)
+	ok(sel != null, "bancada abriu a prévia da carta")
+	await foto("lab_bancada")
+	# voltar sem escolher
+	await tecla("voltar")
 	await esperar(0.3)
-	var sel := ui_no(StarterSelect)
-	ok(sel != null, "mesa dos seis abriu")
-	var pos: int = StarterSelect.ORDEM.find(ini)
+	ok(ui_no(BancadaCartas) == null and Game.inicial_id == "", "voltar fecha sem escolher")
+	await esperar(1.0)
+	await tecla("interagir")
+	await esperar(0.6)
+	sel = ui_no(BancadaCartas)
+	var pos: int = BancadaCartas.ORDEM.find(ini)
 	for i in pos:
-		await tecla("mover_dir") if (i % 3) != 2 else await tecla("mover_baixo")
-	# chega no índice certo independentemente da navegação
+		await tecla("mover_dir")
 	sel._focar(pos)
+	await esperar(0.3)
 	await foto("lab_iniciais")
-	# conferir os seis contra a tabela
-	var tabela := {"piglek": [7, 5, 4, 5], "forjagro": [10, 4, 7, 3], "ponchetos": [8, 5, 5, 3], "cotilim": [12, 2, 8, 2], "bullmor": [11, 3, 8, 3], "hanabum": [8, 6, 3, 4]}
-	for id in tabela:
-		var f: Dictionary = GameData.faun(id)
-		pass
-	await tecla("confirmar")
+	ok(sel._nome.text == GameData.faun(ini)["nome"], "carta em foco: %s" % sel._nome.text)
+	sel._confirmar()
+	sel._confirmar()   # confirmação dupla não dá dois iniciais
 	await esperar(0.3)
 	ok(ui_no(ConfirmBox) == null, "escolha do parceiro sem janela de confirmação")
 	await esperar(1.0)
@@ -105,7 +115,7 @@ func _rodar() -> void:
 	w.selvagens.lista.clear()
 	w.selvagens.set_process(false)
 	await foto("02_bioma_missoes")
-	ok("Missões" in w._obj_label.text, "painel de missões do bioma")
+	ok("Missões" in w._obj_completo and not "\n" in w._obj_label.text, "missões do bioma: objetivo em uma linha (lista sob demanda)")
 	# ---- 1) Faun hostil: luta tutorial + captura pela rota do combate
 	var sh := _soltar_selvagem(w, bio, "hostil", Vector2(260, 0))
 	w.selvagens.set_process(true)

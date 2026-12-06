@@ -46,6 +46,10 @@ func _seguro() -> Rect2:
 func _montar() -> void:
 	size = get_viewport_rect().size
 	var s := _seguro()
+	# toque: tamanho de dedo; PC: os mesmos controles, menores (os atalhos de teclado continuam)
+	var e := 1.0 if Game.toque() else float(GameData.cfg("batalha_campo", {}).get("hud_pc_escala", 0.72))
+	pivot_offset = s.end - Vector2(20, 20)
+	scale = Vector2(e, e)
 	var D := s.end - Vector2(38, 36)
 	var c_atq := D - Vector2(8 + 56.5, 56.5)
 	var c_esq := Vector2(c_atq.x - 56.5 - 11 - 45, D.y - 45)
@@ -64,7 +68,7 @@ func _montar() -> void:
 	_botoes.append({"tipo": "especial", "i": 0, "c": Vector2(x0 + 3 * 86, y_hab), "r": 35.0, "rot": String(bt.aliado.f.especial()["nome"]), "ic": "especial"})
 	if _util:
 		_util.reset_size()
-		_util.position = Vector2(s.end.x - 33 - _util.size.x, s.position.y + 156)
+		_util.position = Vector2(s.end.x - 33 - _util.size.x, s.position.y + 128)
 	queue_redraw()
 
 
@@ -73,9 +77,11 @@ func _montar_utilidades() -> void:
 	_util.name = "Utilidades"
 	_util.add_theme_constant_override("separation", 7)
 	_util.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_util)
-	for d in [["Itens", "bag", "itens"], ["Cartinhas", "card", "carta"], ["Fugir", "door", "fugir"]]:
-		var b := HudFW.botao_util(d[0], d[1])
+	get_parent().add_child.call_deferred(_util)   # fora da escala dos controles de luta
+	for d in [["Itens", "bag", "itens", "R"], ["Cartinhas", "card", "carta", "C"], ["Fugir", "door", "fugir", "X"]]:
+		# só o ícone: não disputa espaço com os comandos; o nome aparece na dica (e no atalho do PC)
+		var b := HudFW.botao_util("", d[1], 44.0 if Game.toque() else 36.0)
+		b.tooltip_text = d[0] if Game.toque() else "%s (%s)" % [d[0], d[3]]
 		b.name = "Util_" + d[2]
 		b.pressed.connect(func(): bt.acao(d[2]))
 		_util.add_child(b)
@@ -90,9 +96,14 @@ func reconstruir() -> void:
 
 ## O ponto está sobre algum controle do HUD? (para o clique no mapa não virar ataque)
 func ocupa(p: Vector2) -> bool:
-	if not _botao_em(p).is_empty():
+	if not _botao_em(_local(p)).is_empty():
 		return true
 	return _util != null and _util.get_global_rect().has_point(p)
+
+
+## Tela → coordenadas do desenho (no PC os controles ficam menores: escala em volta do canto).
+func _local(p: Vector2) -> Vector2:
+	return (p - pivot_offset) / scale.x + pivot_offset
 
 
 func _botao_em(p: Vector2) -> Dictionary:
@@ -110,18 +121,18 @@ func _input(e: InputEvent) -> void:
 	var pos := Vector2.ZERO
 	if e is InputEventScreenTouch:
 		idx = e.index
-		pos = e.position
+		pos = _local(e.position)
 		pressed = e.pressed
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not Game.toque():
 		idx = INDICE_MOUSE
-		pos = e.position
+		pos = _local(e.position)
 		pressed = e.pressed
 	elif e is InputEventScreenDrag and not _mira.is_empty() and e.index == _mira["dedo"]:
-		_arrastar(e.position)
+		_arrastar(_local(e.position))
 		get_viewport().set_input_as_handled()
 		return
 	elif e is InputEventMouseMotion and not _mira.is_empty() and _mira["dedo"] == INDICE_MOUSE:
-		_arrastar(e.position)
+		_arrastar(_local(e.position))
 		return
 	else:
 		return
@@ -242,7 +253,7 @@ func _draw() -> void:
 		draw_arc(c, ARRASTO_MAX, 0, TAU, 64, Color(HudFW.FILETE, 0.7), 2.0, true)
 		draw_line(c, c + lim, Color(HudFW.CREME, 0.8), 4.0)
 		draw_circle(c + lim, 22.0, HudFW.TINTA)
-		draw_circle(c + lim, 19.0, HudFW.PERIGO if cancela else Color("efc799"))
+		draw_circle(c + lim, 19.0, HudFW.PERIGO if cancela else HudFW.FOCO)
 	if _nome_t > 0.0 or not _mira.is_empty():
 		_desenhar_nome(f)
 
@@ -301,10 +312,10 @@ func _desenhar_botao(f: Font, b: Dictionary) -> void:
 				aro = HudFW.PERIGO
 		"especial":
 			pronto = bt.aliado.f.carga >= bt.aliado.f.carga_max
-			fundo = Color("4a3528")
+			fundo = HudFW.SUPERFICIE
 			cor_ic = HudFW.CARGA
 		"esquiva":
-			fundo = Color("244841")
+			fundo = Color("1c4a4e")
 			aro = HudFW.ESQUIVA
 	var continuacao: bool = tipo in ["basico", "hab", "especial"] and bt.golpe_em_continuacao(tipo, b["i"])
 	if continuacao:  # golpe em sequência: pronto para continuar
@@ -314,10 +325,10 @@ func _desenhar_botao(f: Font, b: Dictionary) -> void:
 		aro = HudFW.CARGA
 	var press: bool = _pisca.has(b) or (not _mira.is_empty() and _mira["b"] == b)
 	if press:
-		fundo = Color("326358") if tipo == "esquiva" else HudFW.PRESSIONADO
+		fundo = HudFW.PRESSIONADO
 	if not pronto and tipo == "hab":
-		fundo = Color("352a26")
-		cor_ic = Color("d4bd9b")
+		fundo = HudFW.DESATIVADO
+		cor_ic = HudFW.SUAVE
 	var dy := 2.0 if press else 0.0
 	if tipo == "especial":
 		_desenhar_especial(c + Vector2(0, dy), r, fundo, aro, press)
@@ -374,7 +385,7 @@ func _desenhar_especial(c: Vector2, r: float, fundo: Color, aro: Color, press: b
 	s.corner_radius_top_right = 5
 	s.corner_radius_bottom_left = 5
 	if not press:
-		s.shadow_color = Color(0.17, 0.12, 0.09, 0.67)
+		s.shadow_color = HudFW.SOMBRA
 		s.shadow_offset = Vector2(0, 3)
 		s.shadow_size = 1
 	draw_style_box(s, rect)

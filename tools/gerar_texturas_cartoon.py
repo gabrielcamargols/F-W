@@ -286,6 +286,9 @@ def main():
     for bi, b in enumerate(BIOMAS):
         pb = pal[b]
         cor = {r: hexrgb(pb[str(r)]) for r in range(5)}
+        if b == "canion":
+            # briefing HUD/Cânion: trilha menos brilhante (puxa para o chão do bioma), sem perder a cor
+            cor[1] = tom(cor[1] * 0.6 + cor[0] * 0.4, -0.1)
         e0, e2 = ESTILO[b]
         for row in range(5):
             rng = np.random.default_rng(1000 + bi * 10 + row)

@@ -146,6 +146,7 @@ func _registrar_controles() -> void:
 	_acao("mochila", [KEY_I, KEY_B])
 	_acao("lancar_carta", [KEY_C])
 	_acao("historico", [KEY_H])
+	_acao("mapa_missoes", [KEY_M])
 	# batalha no mapa
 	_acao("atacar", [KEY_J])
 	_acao("aparar", [KEY_SHIFT, KEY_P])

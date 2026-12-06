@@ -165,6 +165,10 @@ func iniciar(p_w, ator_selvagem: Actor, dados: Dictionary) -> void:
 	var camada: Node = _camada_chao()
 	camada.add_child(_decal)
 	mira_mouse = not Game.toque()
+	# o explorador fica em segundo plano na luta (os Fauns aparecem primeiro)
+	if is_instance_valid(w.jogador):
+		var tj: Tween = w.jogador.create_tween()
+		tj.tween_property(w.jogador, "modulate", Color(0.78, 0.84, 0.88, float(c("explorador_alfa_luta", 0.55))), 0.3)
 	_montar_hud()
 	if chefe:
 		_mensagem("Chefe: %s, nível %d!" % [selvagem.f.nome, selvagem.f.nivel], Color("ff9cf2"), 30)
@@ -268,6 +272,8 @@ func _physics_process(dt: float) -> void:
 		_atualizar_onda(dt)
 	if _carga_t >= 0.0:
 		_carga_t += dt
+	if w.m3d and is_instance_valid(aliado.a) and is_instance_valid(selvagem.a):
+		w.m3d.definir_luta(centro, float(c("raio_arena", 480)), [aliado.a.position, selvagem.a.position], c("clareira_biomas", ["canion"]))
 	if not _fim:
 		_controle_jogador(dt)
 		_ia_selvagem(dt)
@@ -408,6 +414,9 @@ func _controle_jogador(dt: float) -> void:
 
 func _input(e: InputEvent) -> void:
 	if not ativa or _fim or Game.bloqueado():
+		return
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F1:
+		_mostrar_atalhos(6.0)
 		return
 	if mira_mouse and e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if e.pressed:
@@ -1582,6 +1591,10 @@ func _fugir() -> void:
 func _encerrar() -> void:
 	ativa = false
 	Engine.time_scale = 1.0
+	if w.m3d:
+		w.m3d.fim_luta()
+	if is_instance_valid(w.jogador):
+		w.jogador.create_tween().tween_property(w.jogador, "modulate", Color.WHITE, 0.4)
 	for a in _atores_extra:
 		if is_instance_valid(a):
 			a.queue_free()
@@ -1647,6 +1660,14 @@ func _mostrar_progresso(res: Dictionary) -> void:
 # visuais
 # =====================================================================
 func _desenhar_chao() -> void:
+	# sombra curta de contato + anel de lado: turquesa = seu Faun, salmão = adversário
+	for k in [aliado, selvagem]:
+		if not is_instance_valid(k.a) or k.estado == "caido":
+			continue
+		var r: float = clampf(float(k.a.altura) * float(k.a.escala_prof) * 0.32, 24.0, 110.0)
+		_decal.draw_circle(k.a.position, r, Color(0.02, 0.05, 0.06, 0.32))
+		var cor_l: Color = HudFW.FOCO if k == aliado else HudFW.PERIGO
+		_decal.draw_arc(k.a.position, r + 6.0, 0, TAU, 48, Color(cor_l, 0.85), 4.0, true)
 	# segurando o ataque: anel que enche até o golpe pesado ficar pronto
 	if _carga_t > 0.08 and is_instance_valid(aliado.a):
 		var lim := float(nc.get("pesado_segurar_s", 0.35))
@@ -1759,7 +1780,7 @@ func _mensagem(txt: String, cor: Color, tam := 24) -> void:
 	var l: Label = _h["msg"]
 	l.text = txt
 	l.add_theme_color_override("font_color", cor)
-	l.add_theme_font_size_override("font_size", tam)
+	l.add_theme_font_size_override("font_size", mini(tam, 22))
 	l.modulate.a = 1.0
 	var tw := l.create_tween()
 	tw.tween_interval(1.6)
@@ -1777,7 +1798,7 @@ func _dica(txt: String, dur: float, cor := Color("ffe9a8")) -> void:
 		var la: Label = p.find_child("T", true, false)
 		la.text = txt
 		p.reset_size()
-		p.position = Vector2(640 - p.size.x / 2.0, 244)
+		p.position = Vector2(640 - p.size.x / 2.0, 120)
 	else:
 		var l: RichTextLabel = p.get_node("T")
 		l.text = "[center]%s[/center]" % txt
@@ -1820,8 +1841,8 @@ func _montar_hud() -> void:
 	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	msg.add_theme_constant_override("outline_size", 8)
 	msg.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	msg.size = Vector2(1280, 60)
-	msg.position = Vector2(0, 150)
+	msg.size = Vector2(1280, 44)
+	msg.position = Vector2(0, 26)   # faixa de cima, entre os dois status: não cobre a luta
 	msg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	raiz.add_child(msg)
 	_h["msg"] = msg
@@ -1831,12 +1852,12 @@ func _montar_hud() -> void:
 	dst.content_margin_right = 18
 	dp.add_theme_stylebox_override("panel", dst)
 	dp.draw.connect(func(): HudFW.filete(dp, Rect2(Vector2.ZERO, dp.size), 10))
-	dp.position = Vector2(250, 205)
-	dp.custom_minimum_size = Vector2(720, 0)
+	dp.position = Vector2(330, 76)   # avisos no alto, longe dos combatentes
+	dp.custom_minimum_size = Vector2(620, 0)
 	dp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var dl := UIKit.rich("", 20)
+	var dl := UIKit.rich("", 16)
 	dl.name = "T"
-	dl.custom_minimum_size = Vector2(684, 0)
+	dl.custom_minimum_size = Vector2(584, 0)
 	dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dp.add_child(dl)
 	dp.visible = false
@@ -1844,7 +1865,7 @@ func _montar_hud() -> void:
 	_h["dica"] = dp
 	# alerta (pílula salmão com o ícone de esquiva), como na referência
 	var al := PanelContainer.new()
-	var ast := HudFW.painel(Vector4(9, 9, 9, 9), Color("492b26"))
+	var ast := HudFW.painel(Vector4(9, 9, 9, 9), HudFW.PAINEL)
 	ast.content_margin_top = 7
 	ast.content_margin_bottom = 7
 	ast.content_margin_left = 12
@@ -1870,15 +1891,23 @@ func _montar_hud() -> void:
 
 func _painel_lutador(raiz: Control, k: Comb, pos: Vector2, com_est: bool) -> Dictionary:
 	# leitura de status no padrão do HUD (referência HTML): elemento · nome · nível, Vida, Carga, ATQ/DEF
-	var larg := 298.0 if com_est else 275.0
+	# status compacto: nome, nível, Vida, Postura, Carga (ícone + barra + número; não depende só de cor)
+	var larg := 236.0
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", HudFW.painel())
+	var stp := HudFW.painel(Vector4(12, 5, 12, 12))
+	stp.content_margin_top = 6
+	stp.content_margin_bottom = 7
+	stp.content_margin_left = 10
+	stp.content_margin_right = 10
+	# aliado com filete turquesa, adversário com filete salmão: dá para saber quem é quem
+	p.add_theme_stylebox_override("panel", stp)
 	p.position = pos if com_est else Vector2(1280 - 33 - larg, pos.y)
 	p.custom_minimum_size = Vector2(larg, 0)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.draw.connect(func(): HudFW.filete(p, Rect2(Vector2.ZERO, p.size), 14))
+	var cor_lado := HudFW.FOCO if com_est else HudFW.PERIGO
+	p.draw.connect(func(): HudFW.filete(p, Rect2(Vector2.ZERO, p.size), 12, Color(cor_lado, 0.8)))
 	raiz.add_child(p)
-	var v := UIKit.vbox(3)
+	var v := UIKit.vbox(2)
 	p.add_child(v)
 	var topo := UIKit.hbox(6)
 	v.add_child(topo)
@@ -1887,7 +1916,7 @@ func _painel_lutador(raiz: Control, k: Comb, pos: Vector2, com_est: bool) -> Dic
 	topo.add_child(HudFW.label(String(GameData.elemento(k.f.elemento)["nome"]), 11, HudFW.CARGA))
 	if k.lado == "boss" or (chefe and k == selvagem):
 		topo.add_child(UIKit.imagem(HudFW.icone(w.chefe.icone() if w.get("chefe") else "chefe"), Vector2(26, 26)))
-	var nm := HudFW.label(k.f.nome, 21, HudFW.CREME)
+	var nm := HudFW.label(k.f.nome, 17, HudFW.CREME)
 	nm.add_theme_constant_override("outline_size", 0)
 	topo.add_child(nm)
 	var esp := Control.new()
@@ -1902,16 +1931,16 @@ func _painel_lutador(raiz: Control, k: Comb, pos: Vector2, com_est: bool) -> Dic
 		v.add_child(h)
 		h.add_child(UIKit.imagem(HudFW.icone(m[1]), Vector2(14, 14)))
 		(h.get_child(0) as TextureRect).modulate = m[2]
-		var cheio := HudFW.medidor(h, m[2], larg - 100.0, 8.0)
-		var t := HudFW.label("", 12, HudFW.CREME)
-		t.custom_minimum_size = Vector2(42, 0)
+		var cheio := HudFW.medidor(h, m[2], larg - 84.0, 6.0)
+		var t := HudFW.label("", 11, HudFW.CREME)
+		t.custom_minimum_size = Vector2(38, 0)
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		h.add_child(t)
 		linhas[m[0]] = [cheio, t]
-	var at := HudFW.label("", 11, HudFW.SUAVE)
+	var at := HudFW.label("", 10, HudFW.CARGA)   # só aparece quando o especial está pronto
 	at.add_theme_constant_override("line_spacing", 0)
 	var mar := MarginContainer.new()
-	mar.add_theme_constant_override("margin_left", 22)
+	mar.add_theme_constant_override("margin_left", 21)
 	mar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mar.add_child(at)
 	v.add_child(mar)
@@ -1928,11 +1957,26 @@ func _montar_botoes(raiz: Control) -> void:
 	raiz.add_child(hud_toque)
 	_h["botoes"] = []
 	if not Game.toque():
-		var dica := HudFW.label("WASD move · clique (J) ataca, segure = pesado · botão do meio (Shift) apara · 1-3 habilidades · Q especial · clique direito/Espaço esquiva · R itens · C cartinhas", 13, HudFW.SUAVE)
+		var dica := HudFW.label("WASD move · clique (J) ataca, segure = pesado · botão do meio (Shift) apara · 1-3 habilidades · Q especial · clique direito/Espaço esquiva · R itens · C cartinhas · X fugir · F1 atalhos", 13, HudFW.SUAVE)
 		dica.add_theme_constant_override("outline_size", 4)
 		dica.add_theme_color_override("font_outline_color", Color(HudFW.TINTA, 0.9))
 		dica.position = Vector2(33, 694)
 		raiz.add_child(dica)
+		# a faixa de atalhos não fica no rodapé: aparece no começo e some (F1 mostra de novo)
+		_h["atalhos"] = dica
+		_mostrar_atalhos(7.0 if Game.lutas <= 3 else 3.0)
+
+
+func _mostrar_atalhos(dur: float) -> void:
+	var d: Label = _h.get("atalhos")
+	if d == null:
+		return
+	d.visible = true
+	d.modulate.a = 1.0
+	var tw := d.create_tween()
+	tw.tween_interval(dur)
+	tw.tween_property(d, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(func(): d.visible = false)
 
 
 func _atualizar_hud(dt: float) -> void:
@@ -1959,7 +2003,8 @@ func _atualizar_hud(dt: float) -> void:
 		bc.size.x = tot * clampf(float(k.f.carga) / maxf(1.0, k.f.carga_max), 0, 1)
 		bc.visible = k.f.carga > 0
 		(h["carga_m"][1] as Label).text = "%d/%d" % [k.f.carga, k.f.carga_max]
-		(h["carga"] as Label).text = "ATQ %d · DEF %d%s" % [k.f.ataque_atual(), k.f.defesa(), "  · ESPECIAL PRONTO" if k.f.carga >= k.f.carga_max else ""]
+		(h["carga"] as Label).text = "★ ESPECIAL PRONTO" if k.f.carga >= k.f.carga_max else ""
+		(h["carga"] as Label).get_parent().visible = k.f.carga >= k.f.carga_max
 	if hud_toque:
 		hud_toque.queue_redraw()
 	for bd in _h.get("botoes", []):

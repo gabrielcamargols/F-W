@@ -10,6 +10,9 @@ uniform bool folha = false;
 uniform float corte = 0.45;
 uniform vec3 jogador = vec3(-9999.0);
 uniform float raio_fade = 2.4;
+uniform vec3 lutador_a = vec3(-9999.0);   // na luta, também não esconde os dois Fauns
+uniform vec3 lutador_b = vec3(-9999.0);
+uniform float raio_camera = 0.84;   // quanto o raio da câmera avança em z por unidade de altura
 
 varying vec3 mundo;
 
@@ -40,7 +43,18 @@ void fragment() {
 	float perto = 1.0 - smoothstep(raio_fade * 0.55, raio_fade, length(d));
 	float frente = smoothstep(jogador.z - 0.8, jogador.z + 0.4, mundo.z);
 	float acima = smoothstep(jogador.y + 0.4, jogador.y + 1.2, mundo.y);
-	if (perto * frente * acima * 0.8 > bayer4(FRAGCOORD.xy)) {
+	float some = perto * frente * acima * 0.8;
+	for (int k = 0; k < 2; k++) {
+		vec3 alvo = k == 0 ? lutador_a : lutador_b;
+		// o que fica na linha entre o Faun e a câmera (copa na frente e mais alta) some em xadrez
+		float dy = mundo.y - alvo.y;
+		float dz = mundo.z - alvo.z;
+		float na_linha = 1.0 - smoothstep(1.0, 1.9, abs(dz - dy * raio_camera));
+		float lado = 1.0 - smoothstep(1.1, 1.9, abs(mundo.x - alvo.x));
+		float al = smoothstep(0.2, 0.8, dy);
+		some = max(some, na_linha * lado * al * 0.85);
+	}
+	if (some > bayer4(FRAGCOORD.xy)) {
 		discard;
 	}
 	ALBEDO = t.rgb;

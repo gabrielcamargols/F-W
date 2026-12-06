@@ -60,7 +60,7 @@ func _ready() -> void:
 	x.focus_mode = Control.FOCUS_NONE
 	x.custom_minimum_size = Vector2(36, 30)
 	HudFW.estilizar_botao(x, 5, 18)
-	(x.get_theme_stylebox("normal") as StyleBoxFlat).bg_color = Color("614234")
+	(x.get_theme_stylebox("normal") as StyleBoxFlat).bg_color = HudFW.PRESSIONADO
 	(x.get_theme_stylebox("normal") as StyleBoxFlat).set_border_width_all(0)
 	x.pressed.connect(_fim.bind(""))
 	cab.add_child(x)

@@ -111,6 +111,10 @@ func _ready() -> void:
 		add_child(load("res://tests/mapa_desenho_teste.gd").new())
 	if "--arena-chefe-teste" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/arena_chefe_teste.gd").new())
+	if "--hud-canion-teste" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/hud_canion_teste.gd").new())
+	if "--lab-teste" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/lab_teste.gd").new())
 	if "--nucleo-teste" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/nucleo_teste.gd").new())
 	if "--sprites-teste" in OS.get_cmdline_user_args():

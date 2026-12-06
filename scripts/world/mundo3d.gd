@@ -616,7 +616,7 @@ func _grama_chunk(k: Vector2i, pai: Node3D) -> void:
 		var lst: Array = por_bioma[bid]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = _grama_mesh
+		mm.mesh = _grama_larga() if bool(biomas[bid].get("folhas_largas", false)) else _grama_mesh
 		mm.instance_count = lst.size()
 		for i in lst.size():
 			mm.set_instance_transform(i, lst[i])
@@ -625,6 +625,67 @@ func _grama_chunk(k: Vector2i, pai: Node3D) -> void:
 		mmi.material_override = _mat_grama(bid, biomas[bid])
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pai.add_child(mmi)
+
+
+## Tufo de folhas largas e pontas arredondadas (menos "espinhos"): 5 folhas curvas abertas em leque.
+## Mesma altura de referência (~0,83) e UV (y=1 na base, 0 na ponta) da grama modular.
+var _grama_larga_mesh: ArrayMesh
+func _grama_larga() -> ArrayMesh:
+	if _grama_larga_mesh:
+		return _grama_larga_mesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n_folhas := 5
+	for f in n_folhas:
+		var ang := TAU * f / n_folhas + 0.3
+		var dir := Vector3(cos(ang), 0, sin(ang))
+		var lado := Vector3(-dir.z, 0, dir.x)
+		var alt := 0.83 * (0.75 + 0.25 * float((f * 7) % 5) / 4.0)
+		var abre := 0.32 + 0.08 * float(f % 2)
+		# perfil da folha: (altura relativa, meia-largura, deslocamento para fora)
+		var perfil := [[0.0, 0.07, 0.0], [0.35, 0.13, 0.08], [0.7, 0.11, 0.22], [0.92, 0.06, 0.32], [1.0, 0.0, 0.36]]
+		var pts: Array = []
+		for pr in perfil:
+			var cen: Vector3 = Vector3(0, pr[0] * alt, 0) + dir * pr[2] * abre / 0.32
+			pts.append([cen - lado * pr[1], cen + lado * pr[1], 1.0 - pr[0]])
+		for i in perfil.size() - 1:
+			var a0: Array = pts[i]
+			var a1: Array = pts[i + 1]
+			var nrm := (dir * 0.6 + Vector3.UP * 0.8).normalized()
+			for v in [[a0[0], 0.0, a0[2]], [a0[1], 1.0, a0[2]], [a1[1], 1.0, a1[2]], [a0[0], 0.0, a0[2]], [a1[1], 1.0, a1[2]], [a1[0], 0.0, a1[2]]]:
+				st.set_normal(nrm)
+				st.set_uv(Vector2(v[1], v[2]))
+				st.add_vertex(v[0])
+	_grama_larga_mesh = st.commit()
+	return _grama_larga_mesh
+
+
+## Luta: abre uma clareira no capim (só nos biomas listados) e as árvores na frente dos
+## combatentes somem em xadrez, como já fazem com o explorador.
+func definir_luta(centro: Vector2, raio: float, pontos: Array, biomas: Array) -> void:
+	var c3 := p3(centro, _altura_px(centro))
+	for b in _grama_mats:
+		var m: ShaderMaterial = _grama_mats[b]
+		m.set_shader_parameter("clareira", c3 if b in biomas else Vector3(-9999, 0, -9999))
+		m.set_shader_parameter("raio_clareira", raio / T)
+	var ps: Array = []
+	for p in pontos:
+		ps.append(p3(p, _altura_px(p)))
+	while ps.size() < 2:
+		ps.append(Vector3(-9999, 0, -9999))
+	var incl := clampf(absf(cam.rotation.x), 0.3, 1.5)
+	for m in _arv_mats:
+		m.set_shader_parameter("lutador_a", ps[0])
+		m.set_shader_parameter("lutador_b", ps[1])
+		m.set_shader_parameter("raio_camera", 1.0 / tan(incl))
+
+
+func fim_luta() -> void:
+	for b in _grama_mats:
+		(_grama_mats[b] as ShaderMaterial).set_shader_parameter("clareira", Vector3(-9999, 0, -9999))
+	for m in _arv_mats:
+		m.set_shader_parameter("lutador_a", Vector3(-9999, 0, -9999))
+		m.set_shader_parameter("lutador_b", Vector3(-9999, 0, -9999))
 
 
 func chunk_removido(k: Vector2i) -> void:

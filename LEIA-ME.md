@@ -301,3 +301,28 @@ Como refazer o mapa depois de mudar o desenho:
 - O modelo é `assets/barco/Faun_World_Barco_Cartoon.glb`, de Drive › Forward Assets. Fica na linha d'água ao lado de cada cais, com a proa para a água aberta, e balança de leve.
 - `barco.distancia_cais` e `barco.escala` ficam em `data/config.json`.
 - Os cais das ilhas ficam em pontas com água aberta, longe do píer do porto. A arena do chefe fica a pelo menos 8 blocos de um cais.
+
+## HUD universal (briefing "HUD universal e Cânion")
+- **Tema único** em `scripts/ui/hud_fw.gd`, válido no jogo todo e sem variante por bioma. Usa base azul-petróleo `#17383F`, superfície `#224A52`, texto creme `#FFF3D8` e turquesa `#63D6C5` para foco e aliado. O âmbar `#F3B85A` só marca carga e recompensa, e o salmão marca alerta e adversário. Mude as cores ali e vale para tudo.
+- **Exploração:** o objetivo mostra só a missão atual, em uma linha. A lista completa e o minimapa abrem sob demanda (clique no objetivo, botão Mapa ou tecla M).
+- **Batalha:**
+  - O status de cada lado é compacto (ícone, barra e número; o aliado tem filete turquesa e o adversário, salmão), e missões e mapa ficam escondidos.
+  - Itens, Cartinhas e Fugir viraram ícones (R, C e X no PC).
+  - Os avisos vão para a faixa de cima.
+  - A faixa de atalhos aparece só no começo (F1 mostra de novo).
+- **PC × toque:** no PC os controles de luta são 72% menores (`batalha_campo.hud_pc_escala`). No toque continuam no tamanho de dedo.
+- **Fauns em primeiro plano:**
+  - Sombra de contato e anel embaixo de cada combatente (turquesa para o seu Faun, salmão para o adversário).
+  - O explorador fica translúcido na luta (`explorador_alfa_luta`).
+  - Copas de árvore na linha da câmera somem em xadrez.
+  - No Cânion o capim baixa numa clareira (`clareira_biomas`).
+- **Cânion:**
+  - Trilha menos brilhante (`gerar_texturas_cartoon.py`).
+  - Capim de folhas largas (`grama_3d.biomas.canion.folhas_largas`).
+  - Monumento Bräunt em blocos de cor no mapa (`assets/chefes/braunt_blocos.png`, `tools/simplificar_monumento.py`). A carta continua com a arte oficial.
+- Teste: `-- --hud-canion-teste shots=/tmp/x` (Cânion e Vale), e com `--toque` para o modo de toque.
+
+## Laboratório e carta inicial
+- Ordem: fale com o Dr. Felps (licença) → a bancada libera "Escolha sua carta inicial" → prévia da carta (frente) → "Escolher esta carta". Também dá para trocar de carta ou voltar sem escolher. A escolha só vale uma vez.
+- Componente único da carta: `scripts/ui/carta_faun.gd`. Usa a carta oficial de `data/fauns.json` (`carta`); se faltar, avisa no console e monta uma frente com a arte oficial. A bancada é `scripts/ui/bancada_cartas.gd`, no tema da HUD.
+- Teste: `-- --lab-teste shots=/tmp/x`

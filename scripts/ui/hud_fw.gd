@@ -1,23 +1,26 @@
 class_name HudFW
 extends RefCounted
-## Linguagem visual do HUD (referência: Faun_World_HUD.html).
-## Painéis marrom-escuros com contorno tinta e filete cobre, ícones chapados no mesmo traço,
-## Vida verde, Carga âmbar, Esquiva turquesa, alerta salmão. Medidas em px da tela 1280×720
-## (1 cqw da referência = 12,8 px).
+## Linguagem visual do HUD — TEMA ÚNICO para o jogo inteiro (exploração, batalha, menus do HUD).
+## Base fria azul-petróleo (a do botão Esquiva), texto creme, turquesa para foco, âmbar só como
+## acento funcional (carga, recompensa). Nada de paleta por bioma: muda a informação, não o estilo.
+## (Briefing "HUD universal e Cânion"; valores iniciais, ajuste aqui e vale para tudo.)
 
-const TINTA := Color("241b18")
-const PAINEL := Color("3c2b25")
-const SUPERFICIE := Color("523a2e")
-const PRESSIONADO := Color("6b4c36")
-const CREME := Color("fff0d5")
-const SUAVE := Color("dec5a8")
-const FILETE := Color("d5a777")
-const BORDA := Color("2e201b")
+const TINTA := Color("0b2227")        # contorno
+const PAINEL := Color("17383f")       # fundo dos painéis e botões
+const SUPERFICIE := Color("224a52")   # superfície secundária / foco
+const PRESSIONADO := Color("2c5f69")  # hover / pressionado
+const CREME := Color("fff3d8")        # texto e ícones
+const SUAVE := Color("b8d4cf")        # texto secundário
+const FILETE := Color("3d7f80")       # filete interno (discreto)
+const BORDA := Color("0e2a30")
+const FOCO := Color("63d6c5")         # turquesa: foco, seleção, aliado
 const VIDA := Color("96d26f")
-const CARGA := Color("f5b559")
-const ESQUIVA := Color("80e1cb")
-const PERIGO := Color("ffab9d")
-const TRILHO := Color("221b17")
+const CARGA := Color("f3b85a")        # âmbar: carga / recompensa
+const ESQUIVA := Color("63d6c5")
+const PERIGO := Color("ffab9d")       # salmão: alerta, inimigo
+const TRILHO := Color("0a1c20")
+const SOMBRA := Color(0.02, 0.07, 0.09, 0.6)
+const DESATIVADO := Color("1d3236")
 
 const CORES_CARTA := {"carta_verde": Color("96d26f"), "carta_vermelha": Color("f48a78"), "carta_azul": Color("79c6f3"), "carta_amarela": Color("f5b559")}
 
@@ -89,7 +92,7 @@ static func painel(raios := Vector4(16, 5, 16, 16), fundo := PAINEL) -> StyleBox
 	s.corner_radius_top_right = int(raios.y)
 	s.corner_radius_bottom_right = int(raios.z)
 	s.corner_radius_bottom_left = int(raios.w)
-	s.shadow_color = Color(0.19, 0.13, 0.09, 0.66)
+	s.shadow_color = SOMBRA
 	s.shadow_offset = Vector2(0, 3)
 	s.shadow_size = 1
 	s.content_margin_left = 13
@@ -103,11 +106,11 @@ static func painel(raios := Vector4(16, 5, 16, 16), fundo := PAINEL) -> StyleBox
 static func estilizar_botao(b: Button, raio := 8, tam_fonte := 14) -> void:
 	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
 		var s := StyleBoxFlat.new()
-		s.bg_color = {"normal": PAINEL, "hover": PRESSIONADO, "pressed": PRESSIONADO, "focus": SUPERFICIE, "disabled": Color("352a26")}[st]
+		s.bg_color = {"normal": PAINEL, "hover": PRESSIONADO, "pressed": PRESSIONADO, "focus": SUPERFICIE, "disabled": DESATIVADO}[st]
 		s.border_color = TINTA
 		s.set_border_width_all(2)
 		s.set_corner_radius_all(raio)
-		s.shadow_color = Color(0.14, 0.1, 0.09, 0.63)
+		s.shadow_color = SOMBRA
 		s.shadow_offset = Vector2(0, 2) if st != "pressed" else Vector2.ZERO
 		s.shadow_size = 1
 		s.content_margin_left = 9
@@ -136,8 +139,9 @@ static func botao_util(texto: String, ic: String, altura := 40.0) -> Button:
 	estilizar_botao(b, 8, 14)
 	b.add_theme_constant_override("icon_max_width", 20 if texto == "" else 18)
 	if texto == "":
-		b.expand_icon = false
+		b.expand_icon = true   # ícone cabe no botão quadrado (não estica a altura)
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
 	return b
 
 
@@ -155,7 +159,7 @@ static func filete(ci: CanvasItem, r: Rect2, raio: float, cor := FILETE) -> void
 static func circulo_acao(ci: CanvasItem, c: Vector2, r: float, fundo: Color, aro: Color, pressionado := false) -> void:
 	var dy := 2.0 if pressionado else 0.0
 	if not pressionado:
-		ci.draw_circle(c + Vector2(0, 3), r, Color(0.17, 0.12, 0.09, 0.67))
+		ci.draw_circle(c + Vector2(0, 3), r, SOMBRA)
 	ci.draw_circle(c + Vector2(0, dy), r, TINTA)
 	ci.draw_circle(c + Vector2(0, dy), r - 2.0, fundo)
 	ci.draw_arc(c + Vector2(0, dy), r - 3.2, 0, TAU, 64, aro, 1.3, true)
@@ -175,7 +179,7 @@ static func texto(ci: CanvasItem, f: Font, p: Vector2, t: String, tam: int, cor 
 	var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
 	var q := Vector2(p.x - w / 2.0, p.y)
 	if sombra:
-		ci.draw_string_outline(f, q + Vector2(0, 1), t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 4, Color(0.11, 0.08, 0.07, 0.85 * cor.a))
+		ci.draw_string_outline(f, q + Vector2(0, 1), t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 4, Color(0.02, 0.07, 0.08, 0.85 * cor.a))
 	ci.draw_string(f, q, t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, cor)
 
 
@@ -194,7 +198,7 @@ static func medidor(pai: Control, cor: Color, larg := 190.0, alt := 8.0) -> Pane
 	var st := StyleBoxFlat.new()
 	st.bg_color = TRILHO
 	st.set_corner_radius_all(int(alt))
-	st.border_color = Color(0.74, 0.55, 0.39, 0.33)
+	st.border_color = Color(0.39, 0.84, 0.77, 0.25)
 	st.set_border_width_all(1)
 	trilho.add_theme_stylebox_override("panel", st)
 	trilho.custom_minimum_size = Vector2(larg, alt)

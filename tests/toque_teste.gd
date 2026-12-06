@@ -79,12 +79,15 @@ func _rodar() -> void:
 	# --- joystick
 	var c: Vector2 = w.toque._centro
 	var p0: Vector2 = w.jogador.position
+	var p_ini: Vector2 = p0
 	var dj := await toque(c, false)
 	await arrastar(dj, c + Vector2(0, -60))
 	await esperar(0.7)
 	await foto("01_joystick")
 	await soltar(dj, c + Vector2(0, -60))
 	ok(w.jogador.position.y < p0.y - 30, "joystick move o explorador para cima (%.0f → %.0f)" % [p0.y, w.jogador.position.y])
+	w.jogador.position = p_ini   # volta ao ponto livre (o relevo pode ter um barranco acima)
+	await esperar(0.2)
 	p0 = w.jogador.position
 	dj = await toque(c, false)
 	await arrastar(dj, c + Vector2(60, 0))
@@ -136,6 +139,8 @@ func _rodar() -> void:
 	w.iniciar_batalha(s["a"], s)
 	await esperar(1.6)
 	var bt = w.batalha
+	if bt:
+		bt.selvagem.f.vida = 400   # aguenta o teste inteiro (o teste é dos controles, não da luta)
 	var hud = bt.hud_toque
 	ok(hud != null and hud.visible, "HUD de combate visível")
 	ok(not w.toque._desenho.is_visible_in_tree() or w.toque.em_batalha, "Interagir some na luta")

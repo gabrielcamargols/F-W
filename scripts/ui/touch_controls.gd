@@ -137,7 +137,7 @@ func _desenhar() -> void:
 	var r := DIAM_BASE / 2.0
 	var segurando := _dedo != -1
 	# base
-	_desenho.draw_circle(c + Vector2(0, 3), r, Color(0.2, 0.13, 0.1, 0.6))
+	_desenho.draw_circle(c + Vector2(0, 3), r, HudFW.SOMBRA)
 	_desenho.draw_circle(c, r, HudFW.BORDA)
 	_desenho.draw_circle(c, r - 2.5, Color("4a342bea") if segurando else Color("342722c7"))
 	_desenho.draw_arc(c, r - 3.5, 0, TAU, 72, HudFW.FILETE, 1.3, true)
@@ -154,8 +154,8 @@ func _desenhar() -> void:
 	var rp := DIAM_PINO / 2.0
 	_desenho.draw_circle(p + Vector2(0, 3.5), rp, Color(0.13, 0.1, 0.09, 0.63))
 	_desenho.draw_circle(p, rp, HudFW.TINTA)
-	_desenho.draw_circle(p, rp - 2.3, Color("efc799"))
-	_desenho.draw_arc(p, rp - 3.5, PI * 1.15, PI * 1.85, 24, Color("ffe4b8"), 2.0, true)
+	_desenho.draw_circle(p, rp - 2.3, HudFW.SUPERFICIE)
+	_desenho.draw_arc(p, rp - 3.5, PI * 1.15, PI * 1.85, 24, HudFW.FOCO, 2.0, true)
 	HudFW.desenhar_icone(_desenho, "grip", p, 22.0, HudFW.PAINEL)
 	# Interagir (exploração)
 	if em_batalha:

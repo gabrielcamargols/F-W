@@ -97,6 +97,10 @@ func _preparar_mundo(fundo: Texture2D) -> void:
 	_obj_painel.add_theme_stylebox_override("panel", so)
 	_obj_painel.draw.connect(func(): HudFW.filete(_obj_painel, Rect2(Vector2.ZERO, _obj_painel.size), 10))
 	_obj_painel.position = Vector2(33, 88)
+	_obj_painel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_obj_painel.gui_input.connect(func(ev: InputEvent):
+		if (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed):
+			alternar_detalhes())
 	hud_raiz.add_child(_obj_painel)
 	var oh := UIKit.hbox(8)
 	_obj_painel.add_child(oh)
@@ -119,6 +123,11 @@ func _preparar_mundo(fundo: Texture2D) -> void:
 	bc.name = "BotaoCartinhas"
 	bc.pressed.connect(func(): if not Game.bloqueado() and not _em_cena and captura: captura.lancar())
 	_util_mapa.add_child(bc)
+	var bmp := HudFW.botao_util("", "mapa")
+	bmp.name = "BotaoMapa"
+	bmp.tooltip_text = "Mapa e missões (M)"
+	bmp.pressed.connect(func(): if not Game.bloqueado() and not _em_cena: alternar_detalhes())
+	_util_mapa.add_child(bmp)
 	var bl := HudFW.botao_util("", "book")
 	bl.name = "BotaoFaunpedia"
 	bl.tooltip_text = "Faunpedia"
@@ -188,10 +197,35 @@ func _bandeja_itens() -> void:
 				m._acao("frutinha")
 
 
+## Objetivo: na exploração mostra só a missão atual em UMA linha. A lista completa e o mapa
+## aparecem sob demanda (toque/clique no objetivo, botão Mapa ou tecla M).
+var _obj_completo := ""
+var detalhes_mapa := false
+
+
 func objetivo(txt: String) -> void:
+	_obj_completo = txt
+	_render_objetivo()
+
+
+func _render_objetivo() -> void:
+	var linhas := _obj_completo.split("\n", false)
+	var txt := _obj_completo
+	if not detalhes_mapa and linhas.size() > 1:
+		txt = linhas[0]
+		for l in linhas:
+			if l.begins_with("• "):
+				txt = l.trim_prefix("• ")
+				break
+		txt += "   ▸" if Game.toque() else "   ▸ M"
 	_obj_label.text = txt
 	_obj_painel.visible = txt != ""
 	_obj_painel.reset_size()
+
+
+func alternar_detalhes() -> void:
+	detalhes_mapa = not detalhes_mapa
+	_render_objetivo()
 
 
 func escala_em(y: float) -> float:
@@ -323,8 +357,12 @@ func _interativo_proximo() -> Dictionary:
 
 func _atualizar_prompt() -> void:
 	var sem_ui := Game.camada_ui().get_child_count() == 0
-	_obj_painel.visible = _obj_label.text != "" and sem_ui
+	var em_luta := batalha != null and batalha.ativa
+	_obj_painel.visible = _obj_label.text != "" and sem_ui and not em_luta
 	_tab.visible = _tab_nome.text != "" and sem_ui
+	var mm := _hud.get_child(0).get_node_or_null("Minimapa")
+	if mm:
+		mm.visible = detalhes_mapa and not em_luta
 	if Game.bloqueado() or _em_cena or (batalha != null and batalha.ativa):
 		_prompt.visible = false
 		if toque: toque.definir_acao("")
@@ -359,6 +397,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("mochila"):
 		get_viewport().set_input_as_handled()
 		Game.abrir_mochila("pasta")
+	elif e.is_action_pressed("mapa_missoes"):
+		get_viewport().set_input_as_handled()
+		alternar_detalhes()
 	elif e.is_action_pressed("voltar"):
 		get_viewport().set_input_as_handled()
 		_menu_pausa()

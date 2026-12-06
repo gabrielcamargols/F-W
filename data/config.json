@@ -1,5 +1,5 @@
 {
- "versao_build": "06/12 · mapa editável no Godot",
+ "versao_build": "06/12 · HUD universal + carta inicial",
   "_nota_progressao": "Depois de vencer o chefe, libera o próximo bioma ao lado seguindo ordem_biomas (volta no sentido horário do mapa). PROVISÓRIO: confirmar a ordem com o Gah.",
   "limpeza_2_5d": {"_nota": "Fase de transição para 2,5D: sem árvores e, na cidade, só as casas (lojas, fonte, enfeites e placas saem até ganharem arte nova).", "sem_arvores": true, "so_casas": true},
   "arvores_3d": {
@@ -20,7 +20,7 @@
    "biomas": {
     "floresta": {"base": "#3B6B22", "ponta": "#B9DA08"},
     "vale": {"base": "#7A5518", "ponta": "#E8C060", "detalhe": "Fibras_Secas", "intensidade": 0.5, "altura": 0.85},
-    "canion": {"base": "#5B6A2C", "ponta": "#B6C46A", "detalhe": "Fibras_Secas", "intensidade": 0.45, "altura": 0.9},
+    "canion": {"base": "#5B6A2C", "ponta": "#B6C46A", "detalhe": "Fibras_Secas", "intensidade": 0.3, "altura": 0.75, "folhas_largas": true},
     "lagoa": {"base": "#1F6B4C", "ponta": "#6CCB9A"},
     "caldeira": {"base": "#7A2A22", "ponta": "#FF8A5C", "altura": 0.6},
     "penhascos": {"base": "#285F60", "ponta": "#C7F3F3", "detalhe": "Cristais_Finos", "intensidade": 0.4}
@@ -363,7 +363,8 @@
    "canion": {
     "base": "soru",
     "nome": "Bräunt",
-    "arte": "res://assets/chefes/braunt.png"
+    "arte": "res://assets/chefes/braunt.png",
+    "arte_mapa": "res://assets/chefes/braunt_blocos.png"
    }
   },
   "selo": {

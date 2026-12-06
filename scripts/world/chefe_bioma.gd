@@ -77,7 +77,8 @@ func _criar_chefe() -> void:
 			chefe_ator = Actor.new()
 			chefe_ator.largura_max = alt * 1.6
 			chefe_ator.espelhar_base = String(dados_chefe.get("olha", "esquerda")) != "direita"
-			chefe_ator.setup(load(dados_chefe["arte"]), alt)
+			# no mapa, a arte simplificada (blocos de cor) quando existir; cartas usam a oficial
+			chefe_ator.setup(load(String(dados_chefe.get("arte_mapa", dados_chefe["arte"]))), alt)
 		chefe_ator.position = pos_chefe
 		chefe_ator.name = "Chefe"
 		w.mundo.add_child(chefe_ator)

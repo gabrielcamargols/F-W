@@ -1,17 +1,19 @@
 extends WorldBase
-## Laboratório do Dr. Felps: licença, mesa dos seis iniciais, Faunpedia e mapa das regiões.
+## Laboratório do Dr. Felps: licença → escolha da CARTA inicial na bancada → Faunpedia → mapa.
+## A carta guarda o Faun: na bancada ficam seis cartas (frente oficial), não seis criaturas soltas.
 
-const PADS := {
-	"hanabum": Vector2(528, 254), "forjagro": Vector2(645, 254), "cotilim": Vector2(762, 254),
-	"piglek": Vector2(517, 300), "bullmor": Vector2(645, 300), "ponchetos": Vector2(776, 300),
-}
+const Y_CARTAS := 300.0              # linha das cartas em pé sobre a bancada (na frente dos antigos suportes)
+const X_CARTAS := [478.0, 545.0, 612.0, 679.0, 746.0, 813.0]
+const ALT_CARTA := 66.0
 const POS_FELPS_INICIO := Vector2(640, 470)
 const POS_FELPS_LADO := Vector2(370, 505)
 
 var felps: Actor
 var faunpedia_bot: Actor
-var iniciais: Dictionary = {}
+var iniciais: Dictionary = {}   # id -> carta (TextureRect/Control) sobre a bancada
 var etapa := "licenca"
+var _marca: Node2D
+var _bancada_aberta: BancadaCartas
 
 
 func _ready() -> void:
@@ -24,17 +26,29 @@ func _ready() -> void:
 	altura_jogador = 175.0
 	altura_parceiro = 78.0
 
-	for id in PADS:
-		var a := FaunSprites.ator(id, String(GameData.faun(id).get("estagio", "Bebê")), GameData.altura_faun(id, 68.0))
-		if a == null:
-			a = Actor.new()
-			a.largura_max = 64.0 * 1.45
-			a.espelhar_base = GameData.olha_esquerda(id)
-			a.setup(GameData.tex(GameData.faun(id)["arte"]), GameData.altura_faun(id, 68.0))
-		a.position = PADS[id]
-		a.name = "Pad_" + id
-		add_child(a)  # sobre a mesa (fora da ordenação do piso)
-		iniciais[id] = a
+	# seis cartas em pé na bancada (mesmo componente da prévia grande)
+	for i in BancadaCartas.ORDEM.size():
+		var id: String = BancadaCartas.ORDEM[i]
+		var c := CartaFaun.frente(id, ALT_CARTA)
+		c.position = Vector2(X_CARTAS[i] - ALT_CARTA * CartaFaun.PROPORCAO / 2.0, Y_CARTAS - ALT_CARTA)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sombra := ColorRect.new()
+		sombra.color = Color(0, 0, 0, 0.22)
+		sombra.size = Vector2(ALT_CARTA * CartaFaun.PROPORCAO + 6, 6)
+		sombra.position = c.position + Vector2(-3, ALT_CARTA - 2)
+		add_child(sombra)
+		add_child(c)  # sobre a bancada (fora da ordenação do piso)
+		iniciais[id] = c
+	_marca = Node2D.new()
+	_marca.visible = false
+	var losango := Polygon2D.new()
+	losango.polygon = PackedVector2Array([Vector2(0, -9), Vector2(8, 0), Vector2(0, 9), Vector2(-8, 0)])
+	losango.color = HudFW.FOCO
+	_marca.add_child(losango)
+	add_child(_marca)
+	var tw := _marca.create_tween().set_loops()
+	tw.tween_property(_marca, "scale", Vector2(1.2, 1.2), 0.4)
+	tw.tween_property(_marca, "scale", Vector2.ONE, 0.4)
 
 	felps = Actor.new().setup(GameData.tex("res://assets/personagens/felps.png"), 185.0)
 	felps.position = POS_FELPS_INICIO
@@ -46,16 +60,15 @@ func _ready() -> void:
 	criar_jogador(Vector2(640, 600))
 
 	interativos = [
-		{"id": "felps", "pos": POS_FELPS_INICIO, "raio": 120.0, "rotulo": "Falar com o Dr. Felps", "acao": _falar_felps, "ativo": func(): return etapa != "licenca"},
-		{"id": "mesa", "pos": Vector2(645, 430), "raio": 150.0, "rotulo": "Conhecer os seis Fauns", "acao": _abrir_mesa, "ativo": func(): return etapa == "mesa", "prompt_pos": Vector2(645, 330)},
+		{"id": "felps", "pos": POS_FELPS_INICIO, "raio": 130.0, "rotulo": "Falar com o Dr. Felps", "acao": _falar_felps},
+		{"id": "mesa", "pos": Vector2(645, 430), "raio": 150.0, "rotulo": "Escolher sua carta inicial", "acao": _abrir_mesa, "ativo": func(): return etapa == "mesa", "prompt_pos": Vector2(645, 330)},
 		{"id": "mapa", "pos": Vector2(1000, 500), "raio": 120.0, "rotulo": "Abrir o mapa das regiões", "acao": _abrir_mapa, "ativo": func(): return etapa == "mapa", "prompt_pos": Vector2(1090, 320)},
 		{"id": "bancada", "pos": Vector2(280, 470), "raio": 110.0, "rotulo": "Examinar a bancada de pesquisa", "acao": _bancada, "prompt_pos": Vector2(250, 330)},
 	]
 	if "--debug-area" in OS.get_cmdline_user_args():
 		mostrar_debug()
 	titulo_area("Laboratório do Dr. Felps")
-	objetivo("")
-	_intro()
+	objetivo("Fale com o Dr. Felps")
 
 
 func _atualizar_felps(pos: Vector2) -> void:
@@ -63,13 +76,13 @@ func _atualizar_felps(pos: Vector2) -> void:
 	interativos[0]["pos"] = pos
 
 
-func _intro() -> void:
+## 1. Licença: entregue pelo Felps quando o explorador fala com ele (a bancada ainda não escolhe nada).
+func _entregar_licenca() -> void:
 	_em_cena = true
-	await get_tree().create_timer(0.6).timeout
-	jogador.direcao(Vector2(0, -1))
+	jogador.direcao(felps.position - jogador.position)
 	var d := DialogueBox.falar([
 		{"quem": "felps", "texto": "Aqui está. Dá uma olhada no nome e na foto… Tudo certo? Então é oficial. Parabéns pela sua licença de explorador!"},
-		{"quem": "felps", "texto": "Agora vem a parte que eu mais gosto. Esses seis já estão acostumados a sair comigo. Hoje, um deles vai fazer a primeira viagem com você. Vem conhecer a turma."},
+		{"quem": "felps", "texto": "Sua licença está pronta. Agora escolha uma carta na bancada: o Faun guardado nela vai ser seu primeiro parceiro."},
 	])
 	var lic := LicenseCard.new()
 	lic.name = "Licenca"
@@ -84,7 +97,7 @@ func _intro() -> void:
 	await d.terminou
 	_em_cena = false
 	etapa = "mesa"
-	objetivo("Aproxime-se da mesa e conheça os seis Fauns")
+	objetivo("Escolha sua carta inicial")
 	# Felps abre espaço ao lado da mesa
 	await andar_ate(felps, POS_FELPS_LADO, 160.0)
 	felps.olhar(-1)
@@ -92,9 +105,12 @@ func _intro() -> void:
 
 
 func _falar_felps() -> void:
+	if etapa == "licenca":
+		_entregar_licenca()
+		return
 	var t := ""
 	match etapa:
-		"mesa": t = "Vem conhecer a turma! Eles estão na mesa."
+		"mesa": t = "As cartas estão na bancada. Cada uma guarda um Faun: olhe com calma antes de escolher."
 		"mapa": t = "O mapa das regiões está na parede, à direita. Escolha por onde começar."
 		_: t = "Boa viagem!"
 	DialogueBox.falar([{"quem": "felps", "texto": t}])
@@ -104,26 +120,73 @@ func _bancada() -> void:
 	DialogueBox.falar([{"quem": "narrador", "texto": "Bancada de pesquisa: microscópio, frascos de amostras, cristais e o caderno de campo do Dr. Felps, cheio de esboços de Fauns."}])
 
 
-func _abrir_mesa() -> void:
+## 2. Escolha: a bancada abre a prévia da carta (frente). Dá para ver outra ou voltar sem escolher.
+func _abrir_mesa(id_foco := "") -> void:
+	if etapa != "mesa" or _bancada_aberta != null:
+		return
 	_em_cena = true
-	var d := DialogueBox.falar([{"quem": "felps", "texto": "Pode olhar com calma. Cada um já conhece três habilidades. Qual deles você quer ao seu lado quando encontrar um Faun selvagem?"}])
-	await d.terminou
-	var sel := StarterSelect.new()
-	Game.camada_ui().add_child(sel)
-	sel.escolhido.connect(_inicial_escolhido)
-	sel.cancelado.connect(func(): _em_cena = false)
+	_bancada_aberta = BancadaCartas.abrir(Game.camada_ui(), id_foco)
+	_bancada_aberta.foco_mudou.connect(_marcar_carta)
+	_marcar_carta(BancadaCartas.ORDEM[_bancada_aberta.foco])
+	_bancada_aberta.escolhido.connect(func(id):
+		_bancada_aberta = null
+		_marca.visible = false
+		_inicial_escolhido(id))
+	_bancada_aberta.cancelado.connect(func():
+		_bancada_aberta = null
+		_marca.visible = false
+		_em_cena = false)
+
+
+## A carta física em foco ganha o losango turquesa (mesmo registro da prévia grande).
+func _marcar_carta(id: String) -> void:
+	if not iniciais.has(id):
+		return
+	var c: Control = iniciais[id]
+	_marca.position = c.position + Vector2(c.size.x / 2.0, -14)
+	_marca.visible = true
+	for k in iniciais:
+		var ck: Control = iniciais[k]
+		ck.modulate = Color(1.15, 1.15, 1.15) if k == id else Color(0.82, 0.82, 0.82)
+
+
+## Clique/toque direto numa carta da bancada abre a prévia dela.
+func _input(e: InputEvent) -> void:
+	if etapa != "mesa" or _bancada_aberta != null or _em_cena or Game.bloqueado():
+		return
+	var p := Vector2(-1, -1)
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		p = e.position
+	elif e is InputEventScreenTouch and e.pressed:
+		p = e.position
+	if p.x < 0:
+		return
+	for id in iniciais:
+		var c: Control = iniciais[id]
+		if Rect2(c.position, c.size).grow(6).has_point(p):
+			get_viewport().set_input_as_handled()
+			_abrir_mesa(id)
+			return
 
 
 func _inicial_escolhido(id: String) -> void:
+	if etapa != "mesa":
+		return   # já escolhido: nunca dá dois iniciais
+	etapa = "escolhido"
+	objetivo("")
 	Game.definir_inicial(id)
 	var nome: String = GameData.faun(id)["nome"]
-	# O escolhido sai do lado de Felps e passa a acompanhar o explorador
-	var pad: Actor = iniciais[id]
-	pad.pular()
-	await get_tree().create_timer(0.35).timeout
-	pad.queue_free()
-	iniciais.erase(id)
-	criar_parceiro(Vector2(645, 410))
+	# a carta escolhida brilha e o Faun guardado nela sai para o lado do explorador
+	var carta: Control = iniciais[id]
+	for k in iniciais:
+		(iniciais[k] as Control).modulate = Color.WHITE
+	carta.pivot_offset = carta.size / 2.0
+	var tc := carta.create_tween()
+	tc.tween_property(carta, "modulate", Color(2.2, 2.2, 1.8), 0.25)
+	tc.parallel().tween_property(carta, "position:y", carta.position.y - 16, 0.25)
+	tc.tween_property(carta, "modulate", Color(1.2, 1.2, 1.1), 0.3)
+	await get_tree().create_timer(0.4).timeout
+	criar_parceiro(Vector2(carta.position.x + carta.size.x / 2.0, 410))
 	parceiro.set_meta("segue", false)
 	parceiro.pular()
 	await andar_ate(parceiro, jogador.position + Vector2(-70, 8), 200.0)
@@ -175,14 +238,6 @@ func _destino_escolhido(bid: String) -> void:
 	Game.pos_mapa = Vector2.INF
 	Game.novo_encontro()
 	Game.ir(Game.cena_bioma())
-
-
-func _process(_dt: float) -> void:
-	# Fauns da mesa reagem quando o jogador chega perto
-	if jogador and etapa == "mesa":
-		for id in iniciais:
-			var a: Actor = iniciais[id]
-			a.direcao(jogador.position - a.position)
 
 
 ## Dr. Felps entrega a Pasta de Cartinhas e as 10 Cartinhas Faun iniciais (composição em config → itens_regras).

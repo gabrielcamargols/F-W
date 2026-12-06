@@ -9,6 +9,8 @@ uniform sampler2D textura_detalhe : hint_default_white, filter_linear_mipmap, re
 uniform float intensidade_textura : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 jogador = vec3(-9999.0);
 uniform float vento = 0.06;
+uniform vec3 clareira = vec3(-9999.0);   // luta: o capim baixa perto dos combatentes
+uniform float raio_clareira = 0.0;
 
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -20,6 +22,11 @@ void vertex() {
 	vec2 dir = d > 0.001 ? empurra / d : vec2(0.0);
 	vec3 desl = vec3(s + dir.x * f * 0.45, -f * 0.2, s * 0.5 + dir.y * f * 0.45);
 	VERTEX += (inverse(MODEL_MATRIX) * vec4(desl, 0.0)).xyz;
+	if (raio_clareira > 0.0) {
+		float dc = length(w.xz - clareira.xz);
+		float baixa = mix(0.18, 1.0, smoothstep(raio_clareira * 0.75, raio_clareira * 1.1, dc));
+		VERTEX.y *= baixa;
+	}
 }
 
 void fragment() {

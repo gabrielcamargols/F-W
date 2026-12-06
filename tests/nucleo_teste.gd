@@ -28,11 +28,13 @@ func _rodar() -> void:
 	var sv = bt.selvagem
 	sv.cds["pensar"] = 99.0   # o selvagem espera (teste controlado)
 	sv.f.vida = 400           # aguenta o teste inteiro
+	bt.mira_mouse = false     # mira pela direção do Faun (o mouse do teste fica em qualquer lugar)
 	ok(sv.postura_max > 0 and al.postura_max > 0, "barras de postura (%d / %d)" % [al.postura_max, sv.postura_max])
 	# 1) ataque pesado: segurar e soltar
 	sv.a.position = al.a.position + Vector2(80, 0)
 	await esperar(0.3)
 	var p0: float = sv.postura
+	al.olhar = Vector2.RIGHT
 	bt._carga_ini()
 	await esperar(0.45)
 	await foto("carregando_pesado")
@@ -46,12 +48,15 @@ func _rodar() -> void:
 	sv.postura = 4.0
 	sv.a.position = al.a.position + Vector2(80, 0)
 	al.cds.clear()
+	al.olhar = Vector2.RIGHT
 	bt.acao("basico")
 	await esperar(0.35)
 	ok(sv.estado == "atordoado", "postura zerada deixa o selvagem atordoado (%s)" % sv.estado)
 	await foto("postura_quebrada")
 	var vida_antes: int = sv.f.vida
 	al.cds.clear()
+	sv.a.position = al.a.position + Vector2(80, 0)
+	al.olhar = Vector2.RIGHT
 	bt.acao("basico")
 	await esperar(0.35)
 	ok(sv.f.vida < vida_antes, "dano maior no atordoado (%d → %d)" % [vida_antes, sv.f.vida])
