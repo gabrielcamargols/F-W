@@ -115,6 +115,8 @@ func _ready() -> void:
 		add_child(load("res://tests/hud_canion_teste.gd").new())
 	if "--lab-teste" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/lab_teste.gd").new())
+	if "--transicao-teste" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/transicao_teste.gd").new())
 	if "--nucleo-teste" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/nucleo_teste.gd").new())
 	if "--sprites-teste" in OS.get_cmdline_user_args():

@@ -326,3 +326,8 @@ Como refazer o mapa depois de mudar o desenho:
 - Ordem: fale com o Dr. Felps (licença) → a bancada libera "Escolha sua carta inicial" → prévia da carta (frente) → "Escolher esta carta". Também dá para trocar de carta ou voltar sem escolher. A escolha só vale uma vez.
 - Componente único da carta: `scripts/ui/carta_faun.gd`. Usa a carta oficial de `data/fauns.json` (`carta`); se faltar, avisa no console e monta uma frente com a arte oficial. A bancada é `scripts/ui/bancada_cartas.gd`, no tema da HUD.
 - Teste: `-- --lab-teste shots=/tmp/x`
+
+## Transição parado ↔ andando (Gah)
+- Folha `assets/exploradores/gah_transicao.png`, do Drive (Gah_Transicao_Caminhada_Parado_8_Direcoes): 3 quadros por direção, 8 direções.
+- Quando o Gah começa a andar, a transição toca de trás para a frente antes da caminhada. Quando ele para, toca na ordem da folha. Ligar ou desligar em `data/exploradores.json` → `gah.anims.transicao` (`ao_comecar`, `ao_parar`, `fps`).
+- Teste: `-- --transicao-teste shots=/tmp/x`

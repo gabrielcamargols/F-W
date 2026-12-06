@@ -1,124 +1,136 @@
 {
-  "_nota": "Perfis da prancha image(6).png. Os efeitos das cartas são apenas referência nesta versão: a aplicação em batalha está DESATIVADA (config.efeitos_cartas_explorador_ativos = false) até Gah confirmar.",
-  "ordem": [
-    "gah",
-    "jux",
-    "luke"
-  ],
-  "gah": {
-    "nome": "Gah",
-    "arte": "res://assets/personagens/gah.png",
-    "retrato": "res://assets/personagens/gah_retrato.png",
-    "estilo": "Cura, cuidadoso",
-    "origem": "Salto do Forjagro",
-    "mentor": "Dr. Felps",
-    "passiva": {
-      "nome": "Instinto de Proteção",
-      "texto": "Quando um de seus Fauns ficar com 2 ou menos, ele retira a defesa até o final da batalha."
-    },
-    "bonus": {
-      "nome": "Cuidados Constantes",
-      "texto": "Todos os seus Fauns recebem +2 Vida."
-    },
-    "especial": {
-      "nome": "Não Pare!",
-      "texto": "1 vez por rodada, antes de uma rolagem de batalha, você pode retirar seu Faun da batalha e substituí-lo por outro Faun da equipe que esteja apto a lutar. O Faun que recuou recupera 1 Vida."
-    },
-    "folha": "res://assets/exploradores/gah_folha.png",
-    "folha_oito_direcoes": true,
-    "anims": {
-      "parado": {
-        "folha": "res://assets/exploradores/gah_idle_chiclete.png",
-        "grade": [
-          6,
-          6
-        ],
-        "fps": 10,
-        "por_dir": false,
-        "_fonte": "Gah_Idle_Chiclete.png (Drive): de frente, bola de chiclete"
-      },
-      "lancar_carta": {
-        "folha": "res://assets/exploradores/gah_lancar_carta.png",
-        "grade": [
-          5,
-          8
-        ],
-        "fps": 12,
-        "por_dir": true,
-        "_fonte": "Gah_Lancamento_Carta_8_Direcoes.png (Drive)"
-      },
-      "vitoria": {
-        "folha": "res://assets/exploradores/gah_vitoria.png",
-        "grade": [
-          4,
-          2
-        ],
-        "fps": 8,
-        "por_dir": false,
-        "_fonte": "Gah_Comemoracao_Vitoria.png (Drive)"
-      }
-    }
+ "_nota": "Perfis da prancha image(6).png. Os efeitos das cartas são apenas referência nesta versão: a aplicação em batalha está DESATIVADA (config.efeitos_cartas_explorador_ativos = false) até Gah confirmar.",
+ "ordem": [
+  "gah",
+  "jux",
+  "luke"
+ ],
+ "gah": {
+  "nome": "Gah",
+  "arte": "res://assets/personagens/gah.png",
+  "retrato": "res://assets/personagens/gah_retrato.png",
+  "estilo": "Cura, cuidadoso",
+  "origem": "Salto do Forjagro",
+  "mentor": "Dr. Felps",
+  "passiva": {
+   "nome": "Instinto de Proteção",
+   "texto": "Quando um de seus Fauns ficar com 2 ou menos, ele retira a defesa até o final da batalha."
   },
-  "jux": {
-    "nome": "Jux",
-    "arte": "res://assets/personagens/jux.png",
-    "retrato": "res://assets/personagens/jux_retrato.png",
-    "estilo": "Enérgico e agressivo",
-    "origem": "Sorulandia",
-    "mentor": "Dr. Felps",
-    "passiva": {
-      "nome": "Impulso de Combate",
-      "texto": "A primeira vez que um de seus Fauns iniciar uma batalha em cada rodada, ele recebe +1 Ataque durante essa batalha."
-    },
-    "bonus": {
-      "nome": "Espírito de Luta",
-      "texto": "Todos os seus Fauns recebem +2 Ataque. (Bônus permanente)"
-    },
-    "especial": {
-      "nome": "Não Pare!",
-      "texto": "1 vez por rodada, quando um de seus Fauns vencer uma batalha, retire o tempo de recarga da habilidade carregada de seu Faun."
-    },
-    "folha": "res://assets/exploradores/jux_folha.png"
+  "bonus": {
+   "nome": "Cuidados Constantes",
+   "texto": "Todos os seus Fauns recebem +2 Vida."
   },
-  "luke": {
-    "nome": "Luke",
-    "arte": "res://assets/personagens/luke.png",
-    "retrato": "res://assets/personagens/luke_retrato.png",
-    "estilo": "Enérgico e agressivo",
-    "origem": "Sorulandia",
-    "mentor": "Dr. Felps",
-    "passiva": {
-      "nome": "Impulso de Combate",
-      "texto": "A primeira vez que um de seus Fauns iniciar uma batalha em cada rodada, ele recebe +1 Ataque durante essa batalha."
-    },
-    "bonus": {
-      "nome": "Espírito de Luta",
-      "texto": "Todos os seus Fauns recebem +2 Ataque. (Bônus permanente)"
-    },
-    "especial": {
-      "nome": "Não Pare!",
-      "texto": "1 vez por rodada, quando um de seus Fauns vencer uma batalha, retire o tempo de recarga da habilidade carregada de seu Faun."
-    },
-    "folha": "res://assets/exploradores/luke_folha.png"
+  "especial": {
+   "nome": "Não Pare!",
+   "texto": "1 vez por rodada, antes de uma rolagem de batalha, você pode retirar seu Faun da batalha e substituí-lo por outro Faun da equipe que esteja apto a lutar. O Faun que recuou recupera 1 Vida."
   },
-  "felps": {
-    "nome": "Dr. Felps",
-    "arte": "res://assets/personagens/felps.png",
-    "retrato": "res://assets/personagens/felps_retrato.png",
-    "estilo": "Calmo e cuidadoso",
-    "origem": "Salto do Forjagro",
-    "mentor": "Dr. Van Kriegs",
-    "passiva": {
-      "nome": "Análise Precisa",
-      "texto": "A primeira vez que um de seus Fauns receber dano em cada rodada, reduza esse dano em 1."
-    },
-    "bonus": {
-      "nome": "Proteção Tática",
-      "texto": "Todos os seus Fauns recebem +2 Defesa. (Bônus permanente)"
-    },
-    "especial": {
-      "nome": "Protocolo de Emergência",
-      "texto": "1 vez por rodada, depois de uma batalha, escolha um de seus Fauns que tenha participado dela. Recupere 2 Vida. 1 vez no turno."
-    }
+  "folha": "res://assets/exploradores/gah_folha.png",
+  "folha_oito_direcoes": true,
+  "anims": {
+   "parado": {
+    "folha": "res://assets/exploradores/gah_idle_chiclete.png",
+    "grade": [
+     6,
+     6
+    ],
+    "fps": 10,
+    "por_dir": false,
+    "_fonte": "Gah_Idle_Chiclete.png (Drive): de frente, bola de chiclete"
+   },
+   "lancar_carta": {
+    "folha": "res://assets/exploradores/gah_lancar_carta.png",
+    "grade": [
+     5,
+     8
+    ],
+    "fps": 12,
+    "por_dir": true,
+    "_fonte": "Gah_Lancamento_Carta_8_Direcoes.png (Drive)"
+   },
+   "vitoria": {
+    "folha": "res://assets/exploradores/gah_vitoria.png",
+    "grade": [
+     4,
+     2
+    ],
+    "fps": 8,
+    "por_dir": false,
+    "_fonte": "Gah_Comemoracao_Vitoria.png (Drive)"
+   },
+   "transicao": {
+    "folha": "res://assets/exploradores/gah_transicao.png",
+    "grade": [
+     3,
+     8
+    ],
+    "fps": 16,
+    "por_dir": true,
+    "ao_comecar": true,
+    "ao_parar": true,
+    "_fonte": "Gah_Transicao_Caminhada_Parado_8_Direcoes.png (Drive): andando → parado; ao começar a andar toca de trás para a frente"
+   }
   }
+ },
+ "jux": {
+  "nome": "Jux",
+  "arte": "res://assets/personagens/jux.png",
+  "retrato": "res://assets/personagens/jux_retrato.png",
+  "estilo": "Enérgico e agressivo",
+  "origem": "Sorulandia",
+  "mentor": "Dr. Felps",
+  "passiva": {
+   "nome": "Impulso de Combate",
+   "texto": "A primeira vez que um de seus Fauns iniciar uma batalha em cada rodada, ele recebe +1 Ataque durante essa batalha."
+  },
+  "bonus": {
+   "nome": "Espírito de Luta",
+   "texto": "Todos os seus Fauns recebem +2 Ataque. (Bônus permanente)"
+  },
+  "especial": {
+   "nome": "Não Pare!",
+   "texto": "1 vez por rodada, quando um de seus Fauns vencer uma batalha, retire o tempo de recarga da habilidade carregada de seu Faun."
+  },
+  "folha": "res://assets/exploradores/jux_folha.png"
+ },
+ "luke": {
+  "nome": "Luke",
+  "arte": "res://assets/personagens/luke.png",
+  "retrato": "res://assets/personagens/luke_retrato.png",
+  "estilo": "Enérgico e agressivo",
+  "origem": "Sorulandia",
+  "mentor": "Dr. Felps",
+  "passiva": {
+   "nome": "Impulso de Combate",
+   "texto": "A primeira vez que um de seus Fauns iniciar uma batalha em cada rodada, ele recebe +1 Ataque durante essa batalha."
+  },
+  "bonus": {
+   "nome": "Espírito de Luta",
+   "texto": "Todos os seus Fauns recebem +2 Ataque. (Bônus permanente)"
+  },
+  "especial": {
+   "nome": "Não Pare!",
+   "texto": "1 vez por rodada, quando um de seus Fauns vencer uma batalha, retire o tempo de recarga da habilidade carregada de seu Faun."
+  },
+  "folha": "res://assets/exploradores/luke_folha.png"
+ },
+ "felps": {
+  "nome": "Dr. Felps",
+  "arte": "res://assets/personagens/felps.png",
+  "retrato": "res://assets/personagens/felps_retrato.png",
+  "estilo": "Calmo e cuidadoso",
+  "origem": "Salto do Forjagro",
+  "mentor": "Dr. Van Kriegs",
+  "passiva": {
+   "nome": "Análise Precisa",
+   "texto": "A primeira vez que um de seus Fauns receber dano em cada rodada, reduza esse dano em 1."
+  },
+  "bonus": {
+   "nome": "Proteção Tática",
+   "texto": "Todos os seus Fauns recebem +2 Defesa. (Bônus permanente)"
+  },
+  "especial": {
+   "nome": "Protocolo de Emergência",
+   "texto": "1 vez por rodada, depois de uma batalha, escolha um de seus Fauns que tenha participado dela. Recupere 2 Vida. 1 vez no turno."
+  }
+ }
 }

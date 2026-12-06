@@ -23,6 +23,9 @@ var _anim_t := 0.0
 var col_repouso := 2          # coluna do quadro parado na folha de 8 direções (Gah: 2; Fauns: 0)
 var margem_pes_folha := 17.0  # px transparentes embaixo dos pés no quadro (folhas recortadas: 0)
 var px_ref := 0.0             # altura do quadro da caminhada (escala única p/ golpes e reações)
+var transicao_comecar := false   # toca "transicao" ao trocar parado → andando (de trás para a frente)
+var transicao_parar := false      # e andando → parado (na ordem da folha)
+var _andava := false
 var parado_loop := ""         # animação por direção tocada em loop quando parado (ex.: Nimbaru pairando)
 var _loop_t := 0.0
 const CICLO := [1, 2, 3, 2]
@@ -221,10 +224,10 @@ func tocando() -> String:
 
 ## Toca uma animação extra uma vez (se existir). Devolve true se começou.
 ## segurar = fica no último quadro até parar_anim() (ex.: caído na luta).
-func tocar(nome: String, segurar := false) -> bool:
+func tocar(nome: String, segurar := false, reverso := false) -> bool:
 	if not folha or not extras.has(nome):
 		return false
-	_extra = {"nome": nome, "t": 0.0, "segurar": segurar}
+	_extra = {"nome": nome, "t": 0.0, "segurar": segurar, "reverso": reverso}
 	return true
 
 
@@ -261,6 +264,8 @@ func _quadro_extra(dt: float) -> bool:
 		if not _extra.get("segurar", false):
 			return false
 		i = n - 1
+	if _extra.get("reverso", false):
+		i = n - 1 - i
 	if sprite.texture != e["tex"]:
 		sprite.texture = e["tex"]
 		sprite.hframes = e["cols"]
@@ -298,6 +303,14 @@ func _process(dt: float) -> void:
 		# animações extras: andar interrompe; parado há um tempo toca "parado" (de frente)
 		if not _extra.is_empty() and andando and tocando() == "parado":
 			_parar_extra()
+		# transição parado ↔ andando (folha "transicao": quadros de andando → parado)
+		if andando != _andava:
+			_andava = andando
+			if extras.has("transicao") and (_extra.is_empty() or tocando() == "transicao"):
+				if andando and transicao_comecar:
+					tocar("transicao", false, true)
+				elif not andando and transicao_parar:
+					tocar("transicao")
 		if andando or not _extra.is_empty():
 			_parado_t = 0.0
 		else:

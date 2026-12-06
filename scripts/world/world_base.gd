@@ -248,6 +248,9 @@ func criar_jogador(pos: Vector2) -> void:
 		var dd: Dictionary = an[nome]
 		var gg: Array = dd.get("grade", [4, 4])
 		jogador.adicionar_anim(nome, GameData.tex(dd["folha"]), int(gg[0]), int(gg[1]), float(dd.get("fps", 10)), bool(dd.get("por_dir", false)))
+		if nome == "transicao":
+			jogador.transicao_comecar = bool(dd.get("ao_comecar", true))
+			jogador.transicao_parar = bool(dd.get("ao_parar", false))
 	if ResourceLoader.exists("res://assets/modelos3d/%s.glb" % Game.explorador_id):
 		jogador.set_meta("modelo3d", Game.explorador_id)
 	mundo.add_child(jogador)
