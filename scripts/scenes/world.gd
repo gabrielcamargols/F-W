@@ -1398,7 +1398,7 @@ func _seta_chefe_atualizar() -> void:
 func _desenhar_seta_chefe() -> void:
 	var alvo: Vector2 = chefe.pos_chefe
 	var tela: Vector2 = projetar.call(alvo, 3.0) if projetar.is_valid() else get_viewport().get_canvas_transform() * alvo
-	var area := Rect2(Vector2(70, 110), Vector2(1280 - 140, 720 - 240))
+	var area := Rect2(Vector2(80, 290), Vector2(1120, 320))   # abaixo das missões e do minimapa
 	var dist := jogador.position.distance_to(alvo) / T
 	var cor := Color("ff4a2e")
 	var pul := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 220.0)

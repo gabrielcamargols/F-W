@@ -260,3 +260,7 @@ Na versão web o export usa `variant/extensions_support` (o Terrain3D é uma GDE
 - O lugar do chefe é escolhido só entre blocos **alcançáveis a pé desde a cidade** (busca em largura que respeita penhascos, água e cercas), o mais perto possível do fundo do bioma e numa área aberta. Árvores 3D de dentro da arena são removidas.
 - Para achar: **seta vermelha com coroa** na borda da tela com a distância ("Chefe · 28 m"), **coroa no minimapa**, **coroa sobre o chefe**, **anéis dourados no chão** da arena e uma **coluna de luz** (some de perto). Desligar: `demo.chefe.seta` / `demo.chefe.farol` = false.
 - Teste: `-- --chefe-acesso-teste shots=/tmp/x` (verifica os 6 biomas).
+
+## Chão cartoon (procedural)
+- `python3 tools/gerar_texturas_cartoon.py` gera todas as texturas do relevo (512 px, repetíveis) a partir das cores de `data/paleta_biomas.json`: cor chapada, manchas em forma de nuvem (claras e escuras, borda nítida), tufinhos de capim desenhados, trilha de lajotas arredondadas com rejunte e luz/sombra na borda, paredão em faixas. Estilos por bioma: capim (floresta, vale), areia com ondinhas (lagoa), neve (penhascos), basalto com rachaduras e lava (caldeira), terra com pedrinhas (cânion). Depois: abrir o Godot (ou `--import`).
+- O gerador antigo (`gerar_texturas_relevo.py`, a partir das grades 2D) continua no repositório.

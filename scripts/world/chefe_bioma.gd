@@ -187,9 +187,9 @@ func _montar_farol() -> void:
 	if Game.missoes.get("chefe", false) or w.m3d == null or not bool(GameData.cfg("demo", {}).get("chefe", {}).get("farol", true)):
 		return
 	var m := CylinderMesh.new()
-	m.top_radius = 0.9
-	m.bottom_radius = 1.6
-	m.height = 40.0
+	m.top_radius = 0.35
+	m.bottom_radius = 0.8
+	m.height = 11.0
 	m.cap_top = false
 	m.cap_bottom = false
 	var mat := StandardMaterial3D.new()
@@ -205,7 +205,7 @@ func _montar_farol() -> void:
 	_farol.mesh = m
 	_farol.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var h: float = w.m3d._altura_px(pos_chefe)
-	_farol.position = Mundo3D.p3(pos_chefe, h + 20.0)
+	_farol.position = Mundo3D.p3(pos_chefe, h + 5.5)   # mais baixo que a câmera: nunca cobre a tela
 	w.m3d.add_child(_farol)
 
 
@@ -222,6 +222,9 @@ func _process(dt: float) -> void:
 			var mt := (_farol.mesh as CylinderMesh).material as StandardMaterial3D
 			# de perto some (o chefe já está à vista e a luz não pode cobri-lo)
 			var perto := clampf((w.jogador.position.distance_to(pos_chefe) / T - 6.0) / 8.0, 0.0, 1.0) if w.jogador else 1.0
+			# atrás/embaixo da câmera a coluna ficaria enorme na tela: some (a seta guia)
+			var cz: float = w.m3d.cam.global_position.z
+			perto *= clampf((cz - 6.0 - pos_chefe.y / T) / 6.0, 0.0, 1.0)
 			mt.albedo_color.a = (0.4 + 0.15 * sin(Time.get_ticks_msec() / 400.0)) * perto
 			_farol.visible = perto > 0.01
 	_t += dt
