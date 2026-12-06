@@ -965,6 +965,15 @@ func _achar_ilhas(pontos: Dictionary) -> void:
 			terreno[i] = "#".unicode_at(0)
 
 
+func _mar_em_volta(t: Vector2i, r: int) -> int:
+	var n := 0
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			if bi(t.x + dx, t.y + dy) == MAR:
+				n += 1
+	return n
+
+
 func _ilha_id(id: String) -> int:
 	for k in ilhas.size():
 		if ilhas[k]["id"] == id:
@@ -1099,6 +1108,9 @@ func _porto(pontos: Dictionary) -> void:
 				if bi(t2.x + d.x, t2.y + d.y) == MAR:
 					costa = true
 			if not costa:
+				continue
+			# o barco (4 blocos) precisa de água aberta em volta, longe do píer do porto
+			if _mar_em_volta(t2, 3) < 26 or Vector2(t2).distance_to(Vector2(porto)) < 11.0:
 				continue
 			var dd := Vector2(t2).distance_to(ref)
 			if dd < md:

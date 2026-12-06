@@ -1051,6 +1051,9 @@ func _montar_cidade() -> void:
 		mundo.add_child(a)
 	# barcos no píer do porto e nos cais das ilhas (mapa desenhado)
 	for c in _cais_lista():
+		if modo_3d and ResourceLoader.exists(BARCO_3D):
+			_barco_3d.call_deferred(c)   # o mundo 3D nasce depois da cidade
+			continue
 		var bq := Actor.new().setup(_tex_png("res://assets/mapa/barco.png"), 70.0)
 		bq.position = _pos_barco(c["tile"])
 		bq.name = "Barco_" + String(c["id"])
@@ -1393,6 +1396,40 @@ func _cais_lista() -> Array:
 		if il.get("cais", Vector2i(-1, -1)).x >= 0:
 			l.append({"id": il["id"], "nome": il["nome"], "tile": il["cais"]})
 	return l
+
+
+const BARCO_3D := "res://assets/barco/Faun_World_Barco_Cartoon.glb"
+
+
+## Barco 3D (Drive › Forward Assets): linha d'água no nível do mar, proa para fora do cais,
+## balançando de leve. O modelo tem a proa em −Z e a origem na linha d'água.
+func _barco_3d(c: Dictionary) -> void:
+	var cais := _centro(c["tile"])
+	# proa para onde há mais água aberta em volta do cais
+	var soma := Vector2.ZERO
+	var t0: Vector2i = c["tile"]
+	for dy in range(-4, 5):
+		for dx in range(-4, 5):
+			if _bid(t0.x + dx, t0.y + dy) == "mar":
+				soma += Vector2(dx, dy)
+	var dir := soma.normalized()
+	if dir == Vector2.ZERO:
+		dir = Vector2.DOWN
+	var p := cais + dir * float(GameData.cfg("barco", {}).get("distancia_cais", 2.6)) * T
+	var raiz := Node3D.new()
+	raiz.name = "Barco3D_" + String(c["id"])
+	raiz.position = Mundo3D.p3(p, 0.0)
+	raiz.rotation.y = atan2(-dir.x, -dir.y)
+	m3d.add_child(raiz)
+	var modelo: Node3D = (load(BARCO_3D) as PackedScene).instantiate()
+	modelo.scale = Vector3.ONE * float(GameData.cfg("barco", {}).get("escala", 1.0))
+	raiz.add_child(modelo)
+	# balanço na água
+	var tw := modelo.create_tween().set_loops()
+	tw.tween_property(modelo, "rotation:z", 0.035, 1.6).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(modelo, "position:y", -0.04, 1.6).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(modelo, "rotation:z", -0.035, 1.6).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(modelo, "position:y", 0.02, 1.6).set_trans(Tween.TRANS_SINE)
 
 
 ## O barco fica na água ao lado do cais.

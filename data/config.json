@@ -1,5 +1,5 @@
 {
- "versao_build": "06/12 · mapa do desenho",
+ "versao_build": "06/12 · barco 3D",
   "_nota_progressao": "Depois de vencer o chefe, libera o próximo bioma ao lado seguindo ordem_biomas (volta no sentido horário do mapa). PROVISÓRIO: confirmar a ordem com o Gah.",
   "limpeza_2_5d": {"_nota": "Fase de transição para 2,5D: sem árvores e, na cidade, só as casas (lojas, fonte, enfeites e placas saem até ganharem arte nova).", "sem_arvores": true, "so_casas": true},
   "arvores_3d": {
@@ -124,6 +124,7 @@
  },
  "encontros_capim": false,
  "mapa_editavel": false,
+ "barco": {"_nota": "Barco 3D dos cais (assets/barco). Distância do cais em blocos e escala do modelo.", "distancia_cais": 2.6, "escala": 1.0},
  "itens": {
   "carta_verde": {
    "nome": "Cartinha Faun Verde",

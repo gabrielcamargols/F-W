@@ -295,3 +295,8 @@ Como refazer o mapa depois de mudar o desenho:
 3. Relevo 3D: rode os três passos da seção Relevo 3D (`--exportar-mapa2d`, `gerar_relevo.py`, `--importar-relevo`).
 - Para voltar ao mapa em anel, apague `"desenho"` em `data/mundo.json`. O mapa gerado agora vem do desenho (`"mapa_editavel": false`), e a cena antiga `scenes/mapa/mundo.tscn` ficou sem uso.
 - Teste: `-- --mapa-desenho-teste shots=/tmp/x`
+
+## Barco 3D
+- O modelo é `assets/barco/Faun_World_Barco_Cartoon.glb`, de Drive › Forward Assets. Fica na linha d'água ao lado de cada cais, com a proa para a água aberta, e balança de leve.
+- `barco.distancia_cais` e `barco.escala` ficam em `data/config.json`.
+- Os cais das ilhas ficam em pontas com água aberta, longe do píer do porto. A arena do chefe fica a pelo menos 8 blocos de um cais.

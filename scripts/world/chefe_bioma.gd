@@ -121,7 +121,7 @@ func _lugar_alcancavel(c_b: Vector2, fundo: Vector2) -> Vector2:
 	while i < fila.size():
 		var t: Vector2i = fila[i]
 		i += 1
-		if w._bid(t.x, t.y) == bid and (ilha_alvo == "" or String(w.g.ilha_em(t).get("id", "")) == ilha_alvo):
+		if w._bid(t.x, t.y) == bid and (ilha_alvo == "" or String(w.g.ilha_em(t).get("id", "")) == ilha_alvo) and _longe_dos_cais(t):
 			cand.append(t)
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var n: Vector2i = t + d
@@ -136,11 +136,17 @@ func _lugar_alcancavel(c_b: Vector2, fundo: Vector2) -> Vector2:
 		return c_b
 	# mais perto do fundo do bioma primeiro; exige área aberta em volta
 	cand.sort_custom(func(a, b): return _px(a).distance_squared_to(fundo) < _px(b).distance_squared_to(fundo))
+	var melhor: Vector2i = cand[0]
+	var nota := -1
 	for k in mini(cand.size(), 2500):
 		var q := _px(cand[k])
-		if _area_livre(q) and _vizinhos_alcancaveis(cand[k], 4) >= 76:   # arena de 9×9 blocos quase toda andável
+		var viz := _vizinhos_alcancaveis(cand[k], 4)
+		if _area_livre(q) and viz >= 76:   # arena de 9×9 blocos quase toda andável
 			return q
-	return _px(cand[0])
+		if viz > nota:   # ilha pequena: fica no lugar mais aberto que houver
+			nota = viz
+			melhor = cand[k]
+	return _px(melhor)
 
 
 ## Arena limpa: sem árvores 3D nem pedras, cristais e arbustos no meio da luta.
@@ -170,6 +176,17 @@ func _limpar_arena() -> void:
 				w.m3d.chunk_removido(k)
 	if w.jogador:
 		w._atualizar_chunks(true)
+
+
+## A arena não fica em cima do cais (o barco chega e a luta começa sem querer).
+func _longe_dos_cais(t: Vector2i) -> bool:
+	var lista: Array = [w.g.porto]
+	for il in w.g.ilhas:
+		lista.append(il.get("cais", Vector2i(-999, -999)))
+	for c in lista:
+		if c.x >= 0 and Vector2(t).distance_to(Vector2(c)) < 8.0:
+			return false
+	return true
 
 
 func _vizinhos_alcancaveis(t: Vector2i, r := 2) -> int:
