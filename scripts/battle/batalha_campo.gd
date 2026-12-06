@@ -130,7 +130,7 @@ func iniciar(p_w, ator_selvagem: Actor, dados: Dictionary) -> void:
 		eixo = Vector2.RIGHT
 	eixo = eixo.normalized()
 	var p_al: Vector2 = w.jogador.position + eixo * 70.0
-	var p_se: Vector2 = p_al + eixo * 230.0
+	var p_se: Vector2 = p_al + eixo * (230.0 * (float(cfg_chefe.get("alcance_mult", 1.0)) if chefe else 1.0))
 	if not w.livre(p_se):
 		p_se = ator_selvagem.position
 	if not w.livre(p_al):
@@ -573,9 +573,14 @@ func _tentar_golpe(k: Comb, g: Dictionary, chave: String, esp: bool) -> bool:
 	return true
 
 
-func _alcance(tipo: String) -> float:
+func _alcance(tipo: String, k = null) -> float:
 	var al: Dictionary = c("alcance", {})
-	return 150.0 if tipo == "cone" else float(al.get(tipo, 90))
+	return (150.0 if tipo == "cone" else float(al.get(tipo, 90))) * (_mult_corpo(k) if k != null else 1.0)
+
+
+## Chefe é grande: os golpes dele alcançam mais longe (demo.chefe.alcance_mult).
+func _mult_corpo(k) -> float:
+	return float(cfg_chefe.get("alcance_mult", 1.0)) if chefe and k == selvagem else 1.0
 
 
 func _disparar(k: Comb) -> void:
@@ -606,17 +611,17 @@ func _disparar(k: Comb) -> void:
 			k.dash_dir = k.olhar
 			k.dash_vel = 260.0
 			k.t = 0.12
-			_area_golpe(k, k.a.position + k.olhar * _alcance("corpo") * 0.55, _alcance("corpo") * 0.75)
+			_area_golpe(k, k.a.position + k.olhar * _alcance("corpo", k) * 0.55, _alcance("corpo", k) * 0.75)
 		"investida":
 			k.dash_dir = k.olhar
 			var dur := 0.24
-			k.dash_vel = _alcance("investida") / dur
+			k.dash_vel = _alcance("investida", k) / dur
 			k.t = dur
 		"area":
-			_area_golpe(k, k.a.position, _alcance("area"))
-			_anel(k.a.position, _alcance("area"), _cor_elem(k))
+			_area_golpe(k, k.a.position, _alcance("area", k))
+			_anel(k.a.position, _alcance("area", k), _cor_elem(k))
 		"feixe":
-			var fim := k.a.position + k.olhar * _alcance("feixe")
+			var fim := k.a.position + k.olhar * _alcance("feixe", k)
 			_feixe(k, k.a.position, fim)
 		"projetil":
 			_atirar(k)
@@ -627,7 +632,7 @@ func _disparar(k: Comb) -> void:
 
 func _area_golpe(k: Comb, p: Vector2, raio: float) -> void:
 	var alvo := oponente(k)
-	if alvo.a.position.distance_to(p) <= raio + 30.0:
+	if alvo.a.position.distance_to(p) <= raio + 30.0 * _mult_corpo(alvo):
 		_acertar(k, alvo)
 
 
@@ -635,7 +640,7 @@ func _checar_contato(k: Comb) -> void:
 	if k.acertou:
 		return
 	var alvo := oponente(k)
-	if alvo.a.position.distance_to(k.a.position) < 70.0:
+	if alvo.a.position.distance_to(k.a.position) < 70.0 * maxf(_mult_corpo(alvo), _mult_corpo(k)):
 		k.acertou = true
 		k.dash_vel *= 0.3
 		_acertar(k, alvo)
@@ -644,7 +649,7 @@ func _checar_contato(k: Comb) -> void:
 func _feixe(k: Comb, de: Vector2, ate: Vector2) -> void:
 	var alvo := oponente(k)
 	var q := Geometry2D.get_closest_point_to_segment(alvo.a.position, de, ate)
-	if q.distance_to(alvo.a.position) < 44.0:
+	if q.distance_to(alvo.a.position) < 44.0 * _mult_corpo(alvo):
 		_acertar(k, alvo)
 	var ln := {"de": de, "ate": ate, "t": 0.25, "cor": _cor_elem(k)}
 	_raios.append(ln)
@@ -696,7 +701,7 @@ func _projeteis(dt: float) -> void:
 			a.position = inicio.lerp(controle, curva).lerp(controle.lerp(destino, curva), curva)
 		pr["resta"] -= a.position.distance_to(antes)
 		var bloqueado := _golpes_lote.capturar_projetil(alvo, pr, antes, a.position)
-		var bate := not bloqueado and a.position.distance_to(alvo.a.position) < 46.0
+		var bate := not bloqueado and a.position.distance_to(alvo.a.position) < 46.0 * _mult_corpo(alvo)
 		var grupo: Dictionary = pr["grupo"]
 		if bate and (pr["limite"] == 0 or int(grupo.get("acertos", 0)) < int(pr["limite"])):
 			if _acertar(k, alvo, pr["golpe"], pr["esp"], antes.direction_to(a.position), 0, pr["golpe"].has("campo")) and pr["limite"] > 0:
@@ -869,12 +874,12 @@ func _ia_selvagem(dt: float) -> void:
 	opcoes.append([BattleEngine.ATAQUE_BASICO, "basico", false])
 	var esc: Array = opcoes[0] if opcoes[0][2] else opcoes[_rng.randi_range(0, opcoes.size() - 1)]
 	var tipo := _tipo(esc[0])
-	var alcance := 9999.0 if tipo == "proprio" else _alcance(tipo)
+	var alcance := 9999.0 if tipo == "proprio" else _alcance(tipo, k)
 	if k.cds.get("pensar", 0.0) <= 0.0 and dist <= alcance * 0.9:
 		k.cds["pensar"] = float(c("recarga_selvagem_s", 1.4)) * _rng.randf_range(0.8, 1.3) * (_ritmo if chefe else 1.0)
 		if _tentar_golpe(k, esc[0], esc[1], esc[2]):
 			return
-	if dist > _alcance("corpo") * 0.8:
+	if dist > _alcance("corpo", k) * 0.8:
 		_deslocar(k, para.normalized() * float(c("vel_selvagem", 150)) * (_vel_mult if chefe else 1.0) * dt)
 		k.a.andando = true
 	else:
@@ -947,17 +952,17 @@ func _aviso(k: Comb) -> void:
 func _desenhar_aviso(n: Node2D, k: Comb, tipo: String) -> void:
 	if not is_instance_valid(k.a):
 		return
-	_forma_golpe(n, k.a.position, k.olhar, tipo, Color(1, 0.2, 0.15), 0.35 + 0.25 * sin(Time.get_ticks_msec() / 60.0))
+	_forma_golpe(n, k.a.position, k.olhar, tipo, Color(1, 0.2, 0.15), 0.35 + 0.25 * sin(Time.get_ticks_msec() / 60.0), _mult_corpo(k))
 
 
 ## Desenha no chão a área que um golpe atinge (aviso do inimigo ou mira do celular).
-func _forma_golpe(n: Node2D, p: Vector2, olhar: Vector2, tipo: String, cor: Color, alpha: float) -> void:
+func _forma_golpe(n: Node2D, p: Vector2, olhar: Vector2, tipo: String, cor: Color, alpha: float, mult := 1.0) -> void:
 	match tipo:
 		"area", "proprio":
-			n.draw_circle(p, _alcance("area"), Color(cor, alpha * 0.55))
-			n.draw_arc(p, _alcance("area"), 0, TAU, 48, Color(cor, 0.9), 4)
+			n.draw_circle(p, (_alcance("area") * mult), Color(cor, alpha * 0.55))
+			n.draw_arc(p, (_alcance("area") * mult), 0, TAU, 48, Color(cor, 0.9), 4)
 		"cone":
-			var L := _alcance(tipo)
+			var L := (_alcance(tipo) * mult)
 			var pontos := PackedVector2Array([p])
 			for i in 13:
 				pontos.append(p + olhar.rotated(lerpf(-0.8, 0.8, i / 12.0)) * L)
@@ -965,15 +970,15 @@ func _forma_golpe(n: Node2D, p: Vector2, olhar: Vector2, tipo: String, cor: Colo
 			pontos.append(p)
 			n.draw_polyline(pontos, Color(cor, 0.9), 4)
 		"investida", "feixe", "projetil":
-			var L := _alcance(tipo)
+			var L := (_alcance(tipo) * mult)
 			var lado := Vector2(-olhar.y, olhar.x) * 40.0
 			var fim := p + olhar * L
 			n.draw_colored_polygon(PackedVector2Array([p + lado, fim + lado, fim - lado, p - lado]), Color(cor, alpha * 0.55))
 			n.draw_polyline(PackedVector2Array([p + lado, fim + lado, fim - lado, p - lado, p + lado]), Color(cor, 0.9), 4)
 		_:
-			var ctr := p + olhar * _alcance("corpo") * 0.55
-			n.draw_circle(ctr, _alcance("corpo") * 0.75, Color(cor, alpha * 0.55))
-			n.draw_arc(ctr, _alcance("corpo") * 0.75, 0, TAU, 32, Color(cor, 0.9), 4)
+			var ctr := p + olhar * (_alcance("corpo") * mult) * 0.55
+			n.draw_circle(ctr, (_alcance("corpo") * mult) * 0.75, Color(cor, alpha * 0.55))
+			n.draw_arc(ctr, (_alcance("corpo") * mult) * 0.75, 0, TAU, 32, Color(cor, 0.9), 4)
 
 
 # =====================================================================

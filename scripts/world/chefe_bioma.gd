@@ -74,7 +74,7 @@ func setup(p_w) -> void:
 
 func _criar_chefe() -> void:
 	if not Game.missoes.get("chefe", false):
-		var alt: float = GameData.altura_faun(dados_chefe["base"], w.altura_parceiro, "Adulto") * 1.6
+		var alt: float = GameData.altura_faun(dados_chefe["base"], w.altura_parceiro, "Adulto") * float(GameData.cfg("demo", {}).get("chefe", {}).get("escala_visual", 3.4))
 		chefe_ator = FaunSprites.ator(String(dados_chefe.get("sprites", "")), "chefe", alt)
 		if chefe_ator == null:
 			chefe_ator = Actor.new()

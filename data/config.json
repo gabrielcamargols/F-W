@@ -304,6 +304,8 @@
     "bonus_ataque": 2,
     "bonus_defesa": 1,
     "firmeza": 0.3,
+    "escala_visual": 3.4,
+    "alcance_mult": 1.5,
     "fases": [
      {"vida": 0.66, "ritmo": 0.75, "aviso": 0.85, "vel": 1.2, "combo": false},
      {"vida": 0.33, "ritmo": 0.55, "aviso": 0.72, "vel": 1.35, "combo": true}
