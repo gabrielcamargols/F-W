@@ -1617,13 +1617,13 @@ func _mostrar_progresso(res: Dictionary) -> void:
 		linhas.append("[color=#ffffff]%s · Nv %d · XP %d/%d[/color]" % [nome, int(res["nivel"]), int(m.get("xp", 0)), int(Progressao.xp_para_subir(int(res["nivel"])))])
 	if int(res["xp"]) > 0:
 		var bv := float(res.get("bonus_vinculo", 0.0))
-		linhas.append("[color=#7fe0ff]+%d XP[/color]  [color=#9aa]( %d base %s )[/color]" % [int(res["xp"]), int(res.get("xp_base", res["xp"])),
+		linhas.append(HudFW.bb_icone("xp", 26) + " [color=#7fe0ff]+%d XP[/color]  [color=#9aa]( %d base %s )[/color]" % [int(res["xp"]), int(res.get("xp_base", res["xp"])),
 			("+ [color=#ff8fc8]%d%% do vínculo %d[/color]" % [int(round(bv * 100)), int(res.get("vinculo_total", 0))]) if bv > 0.0 else "sem bônus de vínculo"])
 	if int(res["nivel"]) > int(res["nivel_antes"]):
 		linhas.append("[color=#ffd23f]%s subiu para o nível %d![/color]" % [nome, int(res["nivel"])])
 	if res["forma"] != res["forma_antes"]:
 		linhas.append("[color=#ff9cf2]%s ascendeu para a forma %s![/color]" % [nome, res["forma"]])
-	linhas.append("[color=#9fe39b]Vínculo +%s[/color]" % String.num(float(res["vinculo"]), 1))
+	linhas.append(HudFW.bb_icone("vinculo", 26) + " [color=#9fe39b]Vínculo +%s[/color]" % String.num(float(res["vinculo"]), 1))
 	var p := PanelContainer.new()
 	var st := UIKit.painel_jogo(UIKit.COR_AZUL)
 	st.content_margin_top = 10
@@ -1885,6 +1885,8 @@ func _painel_lutador(raiz: Control, k: Comb, pos: Vector2, com_est: bool) -> Dic
 	var el := UIKit.imagem(HudFW.icone_elemento(k.f.elemento), Vector2(17, 17))
 	topo.add_child(el)
 	topo.add_child(HudFW.label(String(GameData.elemento(k.f.elemento)["nome"]), 11, HudFW.CARGA))
+	if k.lado == "boss" or (chefe and k == selvagem):
+		topo.add_child(UIKit.imagem(HudFW.icone(w.chefe.icone() if w.get("chefe") else "chefe"), Vector2(26, 26)))
 	var nm := HudFW.label(k.f.nome, 21, HudFW.CREME)
 	nm.add_theme_constant_override("outline_size", 0)
 	topo.add_child(nm)

@@ -401,11 +401,12 @@ func _mostrar(id: String) -> void:
 		fx.set_corner_radius_all(6)
 		bx.add_theme_stylebox_override("fill", fx)
 		var hx := UIKit.hbox(10)
+		hx.add_child(UIKit.imagem(HudFW.icone("xp"), Vector2(26, 26)))
 		hx.add_child(UIKit.label("XP", 16, Color("7fe0ff")))
 		hx.add_child(bx)
 		hx.add_child(UIKit.label("%d/%d" % [int(m.get("xp", 0.0)), prox], 15, UIKit.TEXTO_SUAVE))
 		info.add_child(hx)
-		info.add_child(UIKit.rich("[color=#c9a7ff]Carga do especial[/color] [b]%d[/b]   [color=#9fe39b]Vínculo[/color] [b]%s[/b]%s" % [d["carga"], String.num(float(m.get("vinculo", 0.0)), 1), "   [color=#8a9bbb][font_size=13](anda com você: +10%)[/font_size][/color]" if Game.equipe[0]["id"] == id else ""], 17))
+		info.add_child(UIKit.rich((HudFW.bb_icone("especial", 22) + " [color=#c9a7ff]Carga do especial[/color] [b]%d[/b]   " + HudFW.bb_icone("vinculo", 22) + " [color=#9fe39b]Vínculo[/color] [b]%s[/b]%s") % [d["carga"], String.num(float(m.get("vinculo", 0.0)), 1), "   [color=#8a9bbb][font_size=13](anda com você: +10%)[/font_size][/color]" if Game.equipe[0]["id"] == id else ""], 17))
 	else:
 		for k in ["vida", "ataque", "defesa"]:
 			info.add_child(UIKit.stat_linha(k, d[k], 320, 22))

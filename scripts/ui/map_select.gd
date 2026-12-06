@@ -80,10 +80,15 @@ func _ready() -> void:
 	add_child(p)
 	var v2 := UIKit.vbox(12)
 	p.add_child(v2)
+	var hn := UIKit.hbox(10)
+	v2.add_child(hn)
+	var icm := UIKit.imagem(HudFW.icone("mapa"), Vector2(40, 40))
+	icm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hn.add_child(icm)
 	_nome = UIKit.label("", 36, Color.WHITE)
 	_nome.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_nome.custom_minimum_size = Vector2(390, 0)
-	v2.add_child(_nome)
+	_nome.custom_minimum_size = Vector2(340, 0)
+	hn.add_child(_nome)
 	_el_box = UIKit.hbox(0)
 	v2.add_child(_el_box)
 	var mold := PanelContainer.new()

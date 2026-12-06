@@ -717,7 +717,7 @@ func _mostrar_progresso(res: Dictionary) -> void:
 	var nome := eng.aliado.nome
 	var linhas: Array = []
 	if int(res["xp"]) > 0:
-		linhas.append("[color=#7fe0ff]+%d XP[/color]" % int(res["xp"]))
+		linhas.append(HudFW.bb_icone("xp", 26) + " [color=#7fe0ff]+%d XP[/color]" % int(res["xp"]))
 	if int(res["nivel"]) > int(res["nivel_antes"]):
 		linhas.append("[color=#ffd23f]%s subiu para o nível %d![/color]" % [nome, int(res["nivel"])])
 		var nv: Label = hud["aliado"]["aba"].find_child("Nivel", true, false)
@@ -725,7 +725,7 @@ func _mostrar_progresso(res: Dictionary) -> void:
 			nv.text = "Nv %d" % int(res["nivel"])
 	if res["forma"] != res["forma_antes"]:
 		linhas.append("[color=#ff9cf2]%s ascendeu para a forma %s![/color]" % [nome, res["forma"]])
-	linhas.append("[color=#9fe39b]Vínculo +%s[/color]" % String.num(float(res["vinculo"]), 1))
+	linhas.append(HudFW.bb_icone("vinculo", 26) + " [color=#9fe39b]Vínculo +%s[/color]" % String.num(float(res["vinculo"]), 1))
 	var p := PanelContainer.new()
 	p.name = "Progresso"
 	var st := UIKit.painel_jogo(UIKit.COR_AZUL)

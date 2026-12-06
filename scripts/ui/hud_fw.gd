@@ -31,6 +31,8 @@ static func icone(nome: String) -> Texture2D:
 	if _cache.has(nome):
 		return _cache[nome]
 	var p := "res://assets/hud/%s.png" % nome
+	if not ResourceLoader.exists(p):
+		p = "res://assets/icones/%s.png" % nome   # ícones coloridos feitos para o jogo (chefe, xp, vínculo...)
 	var t: Texture2D = load(p) if ResourceLoader.exists(p) else null
 	_cache[nome] = t
 	return t
@@ -44,6 +46,15 @@ static func precarregar() -> void:
 		var n := f.trim_suffix(".import")
 		if n.ends_with(".png"):
 			icone(n.trim_suffix(".png"))
+
+
+## Ícones coloridos do jogo (assets/icones): desenhar sem tingir.
+const ICONES_JOGO := ["chefe", "minichefe", "chefe_final", "especial", "mapa", "explorador", "missoes", "xp", "vinculo"]
+
+
+## BBCode de um ícone do jogo no meio do texto ([img]), ex.: HudFW.bb_icone("xp", 22) + " +5 XP".
+static func bb_icone(nome: String, tam := 22) -> String:
+	return "[img=%dx%d]res://assets/icones/%s.png[/img]" % [tam, tam, nome]
 
 
 static func icone_elemento(el: String) -> Texture2D:
@@ -155,6 +166,8 @@ static func desenhar_icone(ci: CanvasItem, nome: String, c: Vector2, tam: float,
 	var t := icone(nome)
 	if t == null:
 		return
+	if nome in ICONES_JOGO:   # ícone colorido: mantém as cores, só a transparência vem de 'cor'
+		cor = Color(1, 1, 1, cor.a)
 	ci.draw_texture_rect(t, Rect2(c - Vector2(tam, tam) / 2.0, Vector2(tam, tam)), false, cor)
 
 

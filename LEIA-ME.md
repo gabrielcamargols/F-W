@@ -264,3 +264,17 @@ Na versão web o export usa `variant/extensions_support` (o Terrain3D é uma GDE
 ## Chão cartoon (procedural)
 - `python3 tools/gerar_texturas_cartoon.py` gera todas as texturas do relevo (512 px, repetíveis) a partir das cores de `data/paleta_biomas.json`: cor chapada, manchas em forma de nuvem (claras e escuras, borda nítida), tufinhos de capim desenhados, trilha de lajotas arredondadas com rejunte e luz/sombra na borda, paredão em faixas. Estilos por bioma: capim (floresta, vale), areia com ondinhas (lagoa), neve (penhascos), basalto com rachaduras e lava (caldeira), terra com pedrinhas (cânion). Depois: abrir o Godot (ou `--import`).
 - O gerador antigo (`gerar_texturas_relevo.py`, a partir das grades 2D) continua no repositório.
+
+## Ícones do jogo (Drive › Icones)
+- `python3 tools/prep_icones.py <pasta>` tira o fundo, recorta e grava em `assets/icones/` (256 px). `HudFW.icone(nome)` acha esses ícones e os desenha sem tingir; `HudFW.bb_icone(nome, tam)` põe um ícone no meio de um texto com BBCode.
+- Onde cada um aparece:
+  - **chefe** (Icone_Boss): minimapa, seta na borda da tela, marca sobre o chefe e painel da luta ao lado do nome.
+  - **chefe_final** (Icone_Final_Boss): mesmos lugares, para o bioma escolhido em `demo.chefe.final` (vazio por enquanto, falta decidir qual chefe é o final).
+  - **minichefe** (Icone_Miniboss): já incluído, entra quando o mini-chefe for implementado.
+  - **especial** (Icone_Habilidade-Especial): botão do Especial na luta e "Carga do especial" na Faunpedia.
+  - **mapa** (Icone do mapa): título do Mapa das Regiões e aba da área na cidade.
+  - **explorador** (Icone_Explorador): Licença de Explorador.
+  - **missoes** (Icones_Missoes): painel de missões.
+  - **xp** (Icone_XP): resumo depois da luta e barra de XP da Faunpedia.
+  - **vinculo** (Icone_Vinculo): resumo da luta, menu de aproximação e Faunpedia.
+  - **Icones_Cartihas**: as 4 Cartinhas já estavam em uso (`assets/itens/carta_*.png`).

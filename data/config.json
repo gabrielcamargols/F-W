@@ -1,5 +1,5 @@
 {
- "versao_build": "06/12 · chão cartoon",
+ "versao_build": "06/12 · ícones do jogo",
   "_nota_progressao": "Depois de vencer o chefe, libera o próximo bioma ao lado seguindo ordem_biomas (volta no sentido horário do mapa). PROVISÓRIO: confirmar a ordem com o Gah.",
   "limpeza_2_5d": {"_nota": "Fase de transição para 2,5D: sem árvores e, na cidade, só as casas (lojas, fonte, enfeites e placas saem até ganharem arte nova).", "sem_arvores": true, "so_casas": true},
   "arvores_3d": {
@@ -318,6 +318,8 @@
     "bonus_ataque": 2,
     "bonus_defesa": 1,
     "firmeza": 0.3,
+    "final": "",
+    "_nota_final": "Bioma cujo chefe é o CHEFE FINAL (usa o ícone chefe_final no minimapa, na seta e na luta). Vazio = nenhum ainda (decisão do Gah).",
     "escala_visual": 3.4,
     "alcance_mult": 1.5,
     "fases": [

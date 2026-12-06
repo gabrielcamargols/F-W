@@ -13,7 +13,7 @@ func _ready() -> void:
 	add_child(v)
 	var topo := UIKit.hbox(10)
 	v.add_child(topo)
-	var ic := UIKit.imagem(GameData.tex("res://assets/elementos/terra.png"), Vector2(30, 30))
+	var ic := UIKit.imagem(HudFW.icone("explorador"), Vector2(34, 34))
 	topo.add_child(ic)
 	var t := UIKit.label("LICENÇA DE EXPLORADOR · FAUN WORLD", 18, Color("5a2d82"))
 	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

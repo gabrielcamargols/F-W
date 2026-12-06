@@ -61,7 +61,7 @@ func _montar() -> void:
 	for i in n:
 		var g: Dictionary = habs[i]
 		_botoes.append({"tipo": "hab", "i": i, "c": Vector2(x0 + (i + 3 - n) * 86, y_hab), "r": 35.0, "rot": String(g["nome"]), "ic": HudFW.icone_golpe(bt._tipo(g))})
-	_botoes.append({"tipo": "especial", "i": 0, "c": Vector2(x0 + 3 * 86, y_hab), "r": 35.0, "rot": String(bt.aliado.f.especial()["nome"]), "ic": "horn"})
+	_botoes.append({"tipo": "especial", "i": 0, "c": Vector2(x0 + 3 * 86, y_hab), "r": 35.0, "rot": String(bt.aliado.f.especial()["nome"]), "ic": "especial"})
 	if _util:
 		_util.reset_size()
 		_util.position = Vector2(s.end.x - 33 - _util.size.x, s.position.y + 156)
@@ -336,7 +336,7 @@ func _desenhar_botao(f: Font, b: Dictionary) -> void:
 		if fr > 0.0 and not pronto:
 			draw_arc(cc, r + 3.0, -PI / 2.0, -PI / 2.0 + TAU * fr, 48, HudFW.CARGA, 3.0, true)
 	# ícone e textos
-	var tam_ic: float = {"basico": 42.0, "esquiva": 33.0}.get(tipo, 34.0)
+	var tam_ic: float = {"basico": 42.0, "esquiva": 33.0, "especial": 44.0}.get(tipo, 34.0)
 	var oy := -9.0 if tipo in ["basico", "esquiva", "aparar"] else (-4.0 if (txt_cd != "" or tipo == "especial") else 0.0)
 	HudFW.desenhar_icone(self, b["ic"], cc + Vector2(0, oy), tam_ic, Color(cor_ic, 0.64 if (not pronto and tipo == "hab") else 1.0))
 	if tipo == "basico":

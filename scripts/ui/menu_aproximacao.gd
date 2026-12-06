@@ -60,8 +60,11 @@ func _ready() -> void:
 	topo.add_child(col)
 	col.add_child(HudFW.label("%s  Nv %d" % [ds["nome"], int(s["nivel"])], 22, HudFW.CREME))
 	col.add_child(UIKit.label(inf["nome"], 18, Color(inf["cor"])))
+	var hv := UIKit.hbox(5)
+	col.add_child(hv)
+	hv.add_child(UIKit.imagem(HudFW.icone("vinculo"), Vector2(18, 18)))
 	_txt_vinc = HudFW.label("", 13, HudFW.SUAVE)
-	col.add_child(_txt_vinc)
+	hv.add_child(_txt_vinc)
 	var fundo := ColorRect.new()
 	fundo.color = HudFW.TRILHO
 	fundo.custom_minimum_size = Vector2(230, 12)
@@ -211,7 +214,7 @@ func _acao(tipo: String) -> void:
 	s["vinculo"] = minf(100.0, s["vinculo"] + ganho)
 	a.pular()
 	var frases := {"carinho": "Você faz carinho.", "petisco": "Ele aceita o Petisco Favorito.", "frutinha": "Ele adora a Frutinha!", "presente": "O presente o deixa radiante!", "brinquedo": "Vocês brincam com a argola de cristal; ele fica calmo."}
-	_msg.text = "%s%s [color=#ffb3dc]Vínculo +%d[/color]%s" % [frases[tipo], extra, int(ganho),
+	_msg.text = "%s%s %s [color=#ffb3dc]Vínculo +%d[/color]%s" % [frases[tipo], extra, HudFW.bb_icone("vinculo", 20), int(ganho),
 		"\n[color=#ffe27a]Vínculo máximo! Lance a Cartinha Verde para recrutá-lo.[/color]" if s["vinculo"] >= 100.0 else ""]
 	_coracao(a)
 	_atualizar()

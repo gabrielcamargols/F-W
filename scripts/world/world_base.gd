@@ -100,8 +100,7 @@ func _preparar_mundo(fundo: Texture2D) -> void:
 	hud_raiz.add_child(_obj_painel)
 	var oh := UIKit.hbox(8)
 	_obj_painel.add_child(oh)
-	var los := UIKit.imagem(HudFW.icone("paw"), Vector2(16, 16))
-	los.modulate = HudFW.CARGA
+	var los := UIKit.imagem(HudFW.icone("missoes"), Vector2(22, 22))
 	los.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	oh.add_child(los)
 	_obj_label = HudFW.label("", 15, HudFW.CREME)
@@ -150,8 +149,8 @@ func _criar_toque() -> void:
 
 func titulo_area(nome: String, elemento: String = "") -> void:
 	_tab_nome.text = nome
-	_tab_icone.texture = HudFW.icone_elemento(elemento) if elemento != "" else HudFW.icone("compass")
-	_tab_icone.modulate = Color.WHITE if elemento != "" else HudFW.CARGA
+	_tab_icone.texture = HudFW.icone_elemento(elemento) if elemento != "" else HudFW.icone("mapa")
+	_tab_icone.modulate = Color.WHITE
 	_tab.visible = nome != ""
 	_obj_painel.position.y = 88 if nome != "" else 33
 

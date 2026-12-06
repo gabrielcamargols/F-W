@@ -339,6 +339,12 @@ func _tocar(i: int) -> void:
 	w.atualizar_missoes()
 
 
+## Ícone do chefe deste bioma: "chefe_final" se ele for o chefe final (demo.chefe.final = id do bioma).
+func icone() -> String:
+	var fin := String(GameData.cfg("demo", {}).get("chefe", {}).get("final", ""))
+	return "chefe_final" if fin != "" and fin == bid else "chefe"
+
+
 func id_chefe() -> String:
 	return "chefe_" + bid
 
