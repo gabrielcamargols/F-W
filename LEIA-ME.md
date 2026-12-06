@@ -255,3 +255,8 @@ Na versão web o export usa `variant/extensions_support` (o Terrain3D é uma GDE
 - **Sensação de impacto**: flash branco, hitstop (~4 quadros) em pesado/crítico/aparar/quebra, squash & stretch, ~6 partículas na direção do golpe, números maiores e dourados em crítico, tremor de câmera só em golpes fortes, sons sintetizados com variação de tom e camada grave (troque por `assets/sons/<nome>.wav`).
 - Todos os números (provisórios) em `data/config.json` → `batalha_campo.nucleo`.
 - Teste: `-- --nucleo-teste shots=/tmp/x`.
+
+## Área do chefe
+- O lugar do chefe é escolhido só entre blocos **alcançáveis a pé desde a cidade** (busca em largura que respeita penhascos, água e cercas), o mais perto possível do fundo do bioma e numa área aberta. Árvores 3D de dentro da arena são removidas.
+- Para achar: **seta vermelha com coroa** na borda da tela com a distância ("Chefe · 28 m"), **coroa no minimapa**, **coroa sobre o chefe**, **anéis dourados no chão** da arena e uma **coluna de luz** (some de perto). Desligar: `demo.chefe.seta` / `demo.chefe.farol` = false.
+- Teste: `-- --chefe-acesso-teste shots=/tmp/x` (verifica os 6 biomas).

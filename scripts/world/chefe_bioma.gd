@@ -21,6 +21,8 @@ var placa_pos := Vector2.ZERO
 var _decal: Node2D
 var _rotulos: Array = []
 var _t := 0.0
+var alcancaveis: Dictionary = {}   # blocos que se alcança a pé desde a cidade
+var _farol: MeshInstance3D
 var selo_ativo := false     # puzzle do selo (desligado por enquanto: demo.selo.ativo)
 
 
@@ -36,13 +38,8 @@ func setup(p_w) -> void:
 	var c_b := _px(w.g.centros[bid])
 	var c_m := _px(w.g.centro)
 	var fundo: Vector2 = c_b + (c_b - c_m).normalized() * 16.0 * T
-	pos_chefe = c_b
-	for k in 10:
-		var q: Vector2 = c_b.lerp(fundo, 1.0 - k * 0.1)
-		var t := Vector2i(floori(q.x / T), floori(q.y / T))
-		if w._bid(t.x, t.y) == bid and _area_livre(q):
-			pos_chefe = q
-			break
+	pos_chefe = _lugar_alcancavel(c_b, fundo)
+	_limpar_arena()
 	selo_ativo = bool(GameData.cfg("demo", {}).get("selo", {}).get("ativo", false))
 	barreira = selo_ativo and not Game.missoes.get("selo", false)
 	if not selo_ativo:
@@ -85,10 +82,81 @@ func _criar_chefe() -> void:
 		chefe_ator.name = "Chefe"
 		w.mundo.add_child(chefe_ator)
 		chefe_ator.definir_prof(w.escala_em(pos_chefe.y))
+	_montar_farol()
 	_decal = Node2D.new()
 	_decal.z_index = 4
 	_decal.draw.connect(_desenhar)
 	w.call_deferred("_add_decal_chao", _decal)
+
+
+## Escolhe o lugar do chefe só entre os blocos que o jogador consegue ALCANÇAR a pé a partir
+## da cidade (busca em largura respeitando penhascos, água e cercas). Fica o mais perto possível
+## do "fundo" do bioma, numa área aberta para a luta.
+func _lugar_alcancavel(c_b: Vector2, fundo: Vector2) -> Vector2:
+	var W: int = w.W
+	var H: int = w.H
+	var bloq: String = w.BLOQ
+	var ini := Vector2i(w.g.centro)
+	# semente: bloco livre mais perto do centro da cidade
+	var achou := false
+	for r in range(0, 12):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var t := ini + Vector2i(dx, dy)
+				if not achou and t.x >= 0 and t.y >= 0 and t.x < W and t.y < H and not bloq.contains(w.ch(t.x, t.y)):
+					ini = t
+					achou = true
+	var visto := {ini: true}
+	var fila: Array[Vector2i] = [ini]
+	var cand: Array = []
+	var i := 0
+	while i < fila.size():
+		var t: Vector2i = fila[i]
+		i += 1
+		if w._bid(t.x, t.y) == bid:
+			cand.append(t)
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = t + d
+			if n.x < 0 or n.y < 0 or n.x >= W or n.y >= H or visto.has(n):
+				continue
+			if bloq.contains(w.ch(n.x, n.y)) or not w.g.pode_passar(t, n):
+				continue
+			visto[n] = true
+			fila.append(n)
+	alcancaveis = visto
+	if cand.is_empty():
+		return c_b
+	# mais perto do fundo do bioma primeiro; exige área aberta em volta
+	cand.sort_custom(func(a, b): return _px(a).distance_squared_to(fundo) < _px(b).distance_squared_to(fundo))
+	for k in mini(cand.size(), 600):
+		var q := _px(cand[k])
+		if _area_livre(q) and _vizinhos_alcancaveis(cand[k]) >= 20:
+			return q
+	return _px(cand[0])
+
+
+## Tira árvores 3D de dentro da arena (não cobrem o chefe nem atrapalham a luta).
+func _limpar_arena() -> void:
+	var raio := raio_barreira + 1.5 * T
+	var antes: int = w.g.arvores3d.size()
+	w.g.arvores3d = w.g.arvores3d.filter(func(a): return _px(a["tile"]).distance_to(pos_chefe) > raio)
+	if w.g.arvores3d.size() == antes or w.m3d == null:
+		return
+	w.m3d._indexar_arvores()
+	for k in w.chunks.keys():
+		var centro_k: Vector2 = (Vector2(k) + Vector2(0.5, 0.5)) * w.CHUNK * T
+		if centro_k.distance_to(pos_chefe) < (w.CHUNK * T) + raio:
+			w.m3d.chunk_removido(k)
+			w.m3d.chunk_criado(k, w.chunks[k])
+
+
+func _vizinhos_alcancaveis(t: Vector2i) -> int:
+	var n := 0
+	for dy in range(-2, 3):
+		for dx in range(-2, 3):
+			if alcancaveis.has(t + Vector2i(dx, dy)):
+				n += 1
+	return n
 
 
 func _px(t: Vector2i) -> Vector2:
@@ -114,12 +182,48 @@ func _livre_perto(p: Vector2) -> Vector2:
 	return p
 
 
+## Coluna de luz sobre a área do chefe: dá para ver de longe onde ele está.
+func _montar_farol() -> void:
+	if Game.missoes.get("chefe", false) or w.m3d == null or not bool(GameData.cfg("demo", {}).get("chefe", {}).get("farol", true)):
+		return
+	var m := CylinderMesh.new()
+	m.top_radius = 0.9
+	m.bottom_radius = 1.6
+	m.height = 40.0
+	m.cap_top = false
+	m.cap_bottom = false
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.albedo_color = Color(1.0, 0.85, 0.5, 0.5)
+	mat.disable_receive_shadows = true
+	mat.no_depth_test = false
+	m.material = mat
+	_farol = MeshInstance3D.new()
+	_farol.mesh = m
+	_farol.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var h: float = w.m3d._altura_px(pos_chefe)
+	_farol.position = Mundo3D.p3(pos_chefe, h + 20.0)
+	w.m3d.add_child(_farol)
+
+
 ## A barreira bloqueia a passagem (usado por world.livre).
 func bloqueia(p: Vector2) -> bool:
 	return barreira and p.distance_to(pos_chefe) < raio_barreira
 
 
 func _process(dt: float) -> void:
+	if is_instance_valid(_farol):
+		if Game.missoes.get("chefe", false):
+			_farol.queue_free()
+		else:
+			var mt := (_farol.mesh as CylinderMesh).material as StandardMaterial3D
+			# de perto some (o chefe já está à vista e a luz não pode cobri-lo)
+			var perto := clampf((w.jogador.position.distance_to(pos_chefe) / T - 6.0) / 8.0, 0.0, 1.0) if w.jogador else 1.0
+			mt.albedo_color.a = (0.4 + 0.15 * sin(Time.get_ticks_msec() / 400.0)) * perto
+			_farol.visible = perto > 0.01
 	_t += dt
 	if _decal:
 		_decal.queue_redraw()
@@ -129,6 +233,13 @@ func _process(dt: float) -> void:
 
 
 func _desenhar() -> void:
+	# arena do chefe marcada no chão (anéis dourados pulsando) enquanto ele não foi vencido
+	if not barreira and not Game.missoes.get("chefe", false) and pos_chefe != Vector2.ZERO \
+			and not (w.batalha and w.batalha.ativa):
+		var pul := 0.5 + 0.5 * sin(_t * 2.5)
+		_decal.draw_arc(pos_chefe, raio_barreira, 0, TAU, 96, Color(1, 0.82, 0.3, 0.55 + 0.3 * pul), 8)
+		_decal.draw_arc(pos_chefe, raio_barreira - 18, 0, TAU, 96, Color(1, 0.4, 0.2, 0.45), 4)
+		_decal.draw_arc(pos_chefe, raio_barreira + 14 + pul * 14, 0, TAU, 96, Color(1, 0.82, 0.3, 0.35 * (1.0 - pul)), 4)
 	if barreira:
 		var a := 0.35 + 0.15 * sin(_t * 2.0)
 		_decal.draw_circle(pos_chefe, raio_barreira, Color(0.75, 0.45, 1.0, a * 0.35))

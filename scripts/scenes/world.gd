@@ -1359,10 +1359,76 @@ func _desenhar_minimapa() -> void:
 		minimapa.draw_circle(pd, 6.0 + pulso * 2.0, Color(1, 0.85, 0.2, 0.35))
 		minimapa.draw_colored_polygon(PackedVector2Array([pd + Vector2(0, 2), pd + Vector2(-5, -7), pd + Vector2(5, -7)]), UIKit.DOURADO)
 		minimapa.draw_circle(pd + Vector2(0, -8), 4.5, UIKit.DOURADO)
+	# chefe do bioma: marca vermelha com coroa, pulsando
+	if chefe and chefe.pos_chefe != Vector2.ZERO and not Game.missoes.get("chefe", false):
+		var pc: Vector2 = chefe.pos_chefe / T * esc
+		var pul := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 200.0)
+		minimapa.draw_circle(pc, 8.0 + pul * 4.0, Color(1, 0.25, 0.15, 0.35))
+		minimapa.draw_circle(pc, 6.5, Color("2a0d0d"))
+		minimapa.draw_circle(pc, 5.0, Color("ff4a2e"))
+		minimapa.draw_colored_polygon(PackedVector2Array([pc + Vector2(-4, 2), pc + Vector2(-4, -2), pc + Vector2(-2, 0), pc + Vector2(0, -4), pc + Vector2(2, 0), pc + Vector2(4, -2), pc + Vector2(4, 2)]), Color("ffe27a"))
 	if jogador:
 		var pj := jogador.position / T * esc
 		minimapa.draw_circle(pj, 5.0, Color(0.05, 0.1, 0.2))
 		minimapa.draw_circle(pj, 3.5, Color.WHITE)
+
+
+# ---------------- seta para o chefe ----------------
+var _seta_chefe: Control
+## Seta na borda da tela apontando para a área do chefe (com a distância), enquanto ele
+## estiver fora da tela. Some quando ele aparece ou depois de vencido.
+func _seta_chefe_atualizar() -> void:
+	var mostrar: bool = chefe != null and chefe.pos_chefe != Vector2.ZERO and not Game.missoes.get("chefe", false) \
+		and jogador != null and not (batalha != null and batalha.ativa) and bool(GameData.cfg("demo", {}).get("chefe", {}).get("seta", true))
+	if not mostrar:
+		if _seta_chefe:
+			_seta_chefe.visible = false
+		return
+	if _seta_chefe == null:
+		_seta_chefe = Control.new()
+		_seta_chefe.name = "SetaChefe"
+		_seta_chefe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_seta_chefe.size = Vector2(1280, 720)
+		_seta_chefe.draw.connect(_desenhar_seta_chefe)
+		_hud.get_child(0).add_child(_seta_chefe)
+	_seta_chefe.visible = true
+	_seta_chefe.queue_redraw()
+
+
+func _desenhar_seta_chefe() -> void:
+	var alvo: Vector2 = chefe.pos_chefe
+	var tela: Vector2 = projetar.call(alvo, 3.0) if projetar.is_valid() else get_viewport().get_canvas_transform() * alvo
+	var area := Rect2(Vector2(70, 110), Vector2(1280 - 140, 720 - 240))
+	var dist := jogador.position.distance_to(alvo) / T
+	var cor := Color("ff4a2e")
+	var pul := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 220.0)
+	var f := ThemeDB.fallback_font
+	if area.has_point(tela):
+		# chefe na tela: marca de coroa em cima dele
+		var c := tela + Vector2(0, -40 - pul * 6)
+		_seta_chefe.draw_colored_polygon(PackedVector2Array([c + Vector2(-14, 8), c + Vector2(-14, -6), c + Vector2(-7, 1), c + Vector2(0, -12), c + Vector2(7, 1), c + Vector2(14, -6), c + Vector2(14, 8)]), Color("ffe27a"))
+		_seta_chefe.draw_polyline(PackedVector2Array([c + Vector2(-14, 8), c + Vector2(-14, -6), c + Vector2(-7, 1), c + Vector2(0, -12), c + Vector2(7, 1), c + Vector2(14, -6), c + Vector2(14, 8), c + Vector2(-14, 8)]), Color("5a1a10"), 2.5)
+		return
+	var centro := Vector2(640, 380)
+	var d := (tela - centro).normalized()
+	# ponto na borda do retângulo
+	var tx := INF if absf(d.x) < 0.001 else (area.size.x / 2.0) / absf(d.x)
+	var ty := INF if absf(d.y) < 0.001 else (area.size.y / 2.0) / absf(d.y)
+	var p := centro + d * minf(tx, ty)
+	var ang := d.angle()
+	var r := 26.0 + pul * 3.0
+	_seta_chefe.draw_circle(p, r + 4, Color("2a0d0d", 0.85))
+	_seta_chefe.draw_circle(p, r, cor)
+	var ponta := p + Vector2.from_angle(ang) * (r + 18)
+	_seta_chefe.draw_colored_polygon(PackedVector2Array([ponta, p + Vector2.from_angle(ang + 0.5) * (r + 2), p + Vector2.from_angle(ang - 0.5) * (r + 2)]), cor)
+	var c2 := p + Vector2(0, -3)
+	_seta_chefe.draw_colored_polygon(PackedVector2Array([c2 + Vector2(-11, 6), c2 + Vector2(-11, -5), c2 + Vector2(-5.5, 1), c2 + Vector2(0, -9), c2 + Vector2(5.5, 1), c2 + Vector2(11, -5), c2 + Vector2(11, 6)]), Color("ffe27a"))
+	var txt := "Chefe · %d m" % int(dist * 2.0)
+	var larg := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	var pt := p + Vector2(-larg / 2.0, r + 24)
+	pt.x = clampf(pt.x, 8, 1280 - larg - 8)
+	_seta_chefe.draw_string_outline(f, pt, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color("2a0d0d"))
+	_seta_chefe.draw_string(f, pt, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
 
 
 # ---------------- movimento ----------------
@@ -1396,6 +1462,7 @@ func _cerca_em(r: Rect2) -> bool:
 func _process(_dt: float) -> void:
 	if minimapa:
 		minimapa.queue_redraw()
+	_seta_chefe_atualizar()
 	if jogador == null or _encontrando:
 		return
 	var t := _tile(jogador.position)
