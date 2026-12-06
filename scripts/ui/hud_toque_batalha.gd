@@ -53,6 +53,8 @@ func _montar() -> void:
 	_botoes.clear()
 	_botoes.append({"tipo": "basico", "i": 0, "c": c_atq, "r": 56.5, "rot": "Ataque", "ic": "attack"})
 	_botoes.append({"tipo": "esquiva", "i": 0, "c": c_esq, "r": 45.0, "rot": "Esquiva", "ic": "dodge"})
+	# aparar (parry): à esquerda da esquiva
+	_botoes.append({"tipo": "aparar", "i": 0, "c": c_esq + Vector2(-96, 22), "r": 34.0, "rot": "Aparar", "ic": "shield"})
 	var habs: Array = bt.aliado.f.habilidades()
 	var n := mini(3, habs.size())
 	var x0 := D.x - (4 * 77 + 3 * 9) + 38.5
@@ -131,13 +133,17 @@ func _input(e: InputEvent) -> void:
 		match b["tipo"]:
 			"basico", "hab", "especial":
 				if _mira.is_empty():
-					_mira = {"dedo": idx, "b": b, "pos": pos, "saiu": false, "dir": Vector2.ZERO}
+					_mira = {"dedo": idx, "b": b, "pos": pos, "saiu": false, "dir": Vector2.ZERO, "t0": Time.get_ticks_msec()}
+					if b["tipo"] == "basico":
+						bt._carga_ini()   # segurar o Ataque = golpe pesado
 					bt.mirando = {"tipo": b["tipo"], "i": b["i"], "dir": Vector2.ZERO}
 					if _rebate(b):
 						bt.acao("hab", b["i"])
 					_mostrar_nome(_nome_golpe(b))
 			"esquiva":
 				bt.acao("esquiva")
+			"aparar":
+				bt.acao("aparar")
 		get_viewport().set_input_as_handled()
 		queue_redraw()
 	elif not _mira.is_empty() and idx == _mira["dedo"]:
@@ -163,9 +169,14 @@ func _soltar(p: Vector2) -> void:
 	var d: Vector2 = p - b["c"]
 	var cancelou: bool = _mira["saiu"] and d.length() <= ZONA_CANCELA
 	var dir: Vector2 = _mira["dir"] if d.length() > ZONA_CANCELA else Vector2.ZERO
+	var segurou: float = (Time.get_ticks_msec() - int(_mira.get("t0", Time.get_ticks_msec()))) / 1000.0
 	_mira = {}
 	bt.mirando = {}
-	if _rebate(b):
+	if b["tipo"] == "basico":
+		bt._carga_t = -1.0
+	if b["tipo"] == "basico" and not cancelou and segurou >= float(bt.nc.get("pesado_segurar_s", 0.35)):
+		bt.acao_mirada("pesado", 0, dir)
+	elif _rebate(b):
 		# golpe de segurar (campo "rebate"): soltar dispara na direção mirada
 		bt.mira_toque = dir
 		bt._soltar_rebate()
@@ -326,12 +337,14 @@ func _desenhar_botao(f: Font, b: Dictionary) -> void:
 			draw_arc(cc, r + 3.0, -PI / 2.0, -PI / 2.0 + TAU * fr, 48, HudFW.CARGA, 3.0, true)
 	# ícone e textos
 	var tam_ic: float = {"basico": 42.0, "esquiva": 33.0}.get(tipo, 34.0)
-	var oy := -9.0 if tipo in ["basico", "esquiva"] else (-4.0 if (txt_cd != "" or tipo == "especial") else 0.0)
+	var oy := -9.0 if tipo in ["basico", "esquiva", "aparar"] else (-4.0 if (txt_cd != "" or tipo == "especial") else 0.0)
 	HudFW.desenhar_icone(self, b["ic"], cc + Vector2(0, oy), tam_ic, Color(cor_ic, 0.64 if (not pronto and tipo == "hab") else 1.0))
 	if tipo == "basico":
 		HudFW.texto(self, f, cc + Vector2(0, 30), "Ataque", 15)
 	elif tipo == "esquiva":
 		HudFW.texto(self, f, cc + Vector2(0, 26), "Esquiva", 14)
+	elif tipo == "aparar":
+		HudFW.texto(self, f, cc + Vector2(0, 20), "Aparar", 12)
 	elif continuacao:
 		HudFW.texto(self, f, cc + Vector2(0, r - 8), "↻", 14, HudFW.CARGA)
 	elif txt_cd != "":
@@ -346,7 +359,7 @@ func _desenhar_botao(f: Font, b: Dictionary) -> void:
 			var tecla: String = str(b["i"] + 1) if tipo == "hab" else "Q"
 			HudFW.texto(self, f, c + Vector2(r * 0.72, -r * 0.62), tecla, 11, HudFW.SUAVE)
 	elif not Game.toque():
-		HudFW.texto(self, f, c + Vector2(r * 0.7, -r * 0.6), "J" if tipo == "basico" else "K", 11, HudFW.SUAVE)
+		HudFW.texto(self, f, c + Vector2(r * 0.7, -r * 0.6), "J" if tipo == "basico" else ("Shift" if tipo == "aparar" else "K"), 11, HudFW.SUAVE)
 
 
 ## Especial: quadrado de cantos assimétricos como na referência.

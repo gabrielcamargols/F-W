@@ -196,6 +196,20 @@ func pular() -> void:
 	_pulo = 1.0
 
 
+var deform := Vector2.ONE   # squash & stretch (impacto): multiplica a escala do desenho
+var _tw_deform: Tween
+
+
+## Achata no impacto e volta com um leve estica (sem quadros extras de animação).
+func amassar(forca := 1.0) -> void:
+	if _tw_deform:
+		_tw_deform.kill()
+	deform = Vector2(1.0 + 0.28 * forca, 1.0 - 0.24 * forca)
+	_tw_deform = create_tween()
+	_tw_deform.tween_property(self, "deform", Vector2(1.0 - 0.1 * forca, 1.0 + 0.12 * forca), 0.07)
+	_tw_deform.tween_property(self, "deform", Vector2.ONE, 0.12)
+
+
 func adicionar_anim(nome: String, tex: Texture2D, cols: int, rows: int, fps := 10.0, por_dir := false) -> void:
 	if tex != null:
 		extras[nome] = {"tex": tex, "cols": cols, "rows": rows, "fps": fps, "por_dir": por_dir}
@@ -325,7 +339,7 @@ func _process(dt: float) -> void:
 		sprite.position.y = yf
 		_sombra_altura(yf)
 		var bf := altura * escala_prof / _alt_ref()
-		sprite.scale = Vector2(bf, bf)
+		sprite.scale = Vector2(bf * deform.x, bf * deform.y)
 		return
 	var y := 0.0
 	var rot := 0.0
@@ -342,5 +356,5 @@ func _process(dt: float) -> void:
 	_sombra_altura(y)
 	sprite.rotation = rot
 	var base := altura * escala_prof / _alt_quadro()
-	sprite.scale.y = base * sy
-	sprite.scale.x = base * (-1.0 if (olhando_esq != espelhar_base) else 1.0) * (2.0 - sy)
+	sprite.scale.y = base * sy * deform.y
+	sprite.scale.x = base * (-1.0 if (olhando_esq != espelhar_base) else 1.0) * (2.0 - sy) * deform.x

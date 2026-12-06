@@ -247,3 +247,11 @@ Na versão web o export usa `variant/extensions_support` (o Terrain3D é uma GDE
 
    No celular, use o joystick e os botões da tela.
 5. Teste automático do fluxo inteiro: `godot --path . -- --demo-teste inicial=piglek bioma=vale shots=/tmp/demo`
+
+## Núcleo do combate (Doc. de Design §2–3)
+- **Ataque leve**: toque/clique rápido (J). **Ataque pesado**: segure o ataque ~0,35 s e solte (anel amarelo mostra a carga). Custa mais estamina, empurra mais, tira muita postura e **interrompe o aviso** do inimigo (exceto chefes).
+- **Aparar (parry)**: botão "Aparar" (Shift/P, ou botão do meio do mouse). Janela curta (0,18 s): o golpe é anulado, o atacante perde muita postura e fica aberto ~0,9 s. Errou o tempo = fica exposto um instante.
+- **Postura**: barra amarela abaixo da vida. Zerou = **Atordoado** (2,2 s; chefe 2,6 s), dano ×1,5 nele. Volta devagar se ninguém pressionar; após o atordoamento volta pela metade. Empurrado contra obstáculo também perde postura.
+- **Sensação de impacto**: flash branco, hitstop (~4 quadros) em pesado/crítico/aparar/quebra, squash & stretch, ~6 partículas na direção do golpe, números maiores e dourados em crítico, tremor de câmera só em golpes fortes, sons sintetizados com variação de tom e camada grave (troque por `assets/sons/<nome>.wav`).
+- Todos os números (provisórios) em `data/config.json` → `batalha_campo.nucleo`.
+- Teste: `-- --nucleo-teste shots=/tmp/x`.

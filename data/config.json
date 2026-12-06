@@ -106,7 +106,20 @@
    "area": 130,
    "quebra": 90
   },
-  "dano_minimo": 0
+  "dano_minimo": 0,
+  "nucleo": {
+   "_nota": "Núcleo do combate (Doc. de Design §2–3). PROVISÓRIO. Postura: barra que, zerada, deixa atordoado. Tempos em segundos; hitstop 0,07 s ≈ 4 quadros.",
+   "postura_max": 100, "postura_max_chefe": 220, "postura_regen_s": 16, "postura_espera_s": 2.0,
+   "postura_leve": 9, "postura_habilidade": 16, "postura_pesado": 32, "postura_especial": 40, "postura_parry": 55, "postura_parede": 25,
+   "bonus_bioma_postura": 1.3,
+   "atordoado_s": 2.2, "atordoado_chefe_s": 2.6, "atordoado_aliado_s": 1.1, "postura_volta": 0.5, "dano_atordoado": 1.5,
+   "pesado_segurar_s": 0.35, "custo_pesado": 22, "preparo_pesado_s": 0.22, "pesado_dano_extra": 2, "pesado_empurrao": 1.8, "recarga_pesado_s": 0.8,
+   "parry_janela_s": 0.18, "parry_erro_s": 0.35, "parry_custo": 12, "parry_recarga_s": 0.5, "parry_punicao_s": 0.9,
+   "hitstop_pesado": 0.07, "hitstop_parry": 0.1, "hitstop_quebra": 0.1,
+   "flash_s": 0.08, "particulas": 6,
+   "tremor_pesado": 0.4, "tremor_quebra": 0.7, "tremor_chefe": 0.35,
+   "som": true
+  }
  },
  "encontros_capim": false,
  "mapa_editavel": true,

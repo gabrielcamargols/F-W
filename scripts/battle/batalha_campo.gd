@@ -49,6 +49,13 @@ var _aviso_mult := 1.0        # × tempo da marca vermelha
 var _vel_mult := 1.0
 var _combo := false
 var _onda: Dictionary = {}    # onda de choque da mudança de fase: {t, raio, pos}
+# núcleo do combate
+var nc: Dictionary = {}       # config batalha_campo.nucleo
+var sfx: SfxCombate
+var _carga_t := -1.0          # segurando o ataque (pesado) desde... (-1 = não)
+var _mult_dano := 1.0         # dano × (alvo atordoado)
+var _part: Array = []         # partículas de impacto na tela
+var _critico_atual := false
 
 
 class Comb:
@@ -79,7 +86,14 @@ class Comb:
 	var eco_t := 0.0
 	var eco_alvo := 0
 	var soltou_rebate := false
-	var chave_golpe := ""     # basico, hab_0..2, especial (escolhe a animação da folha)
+	var chave_golpe := ""     # basico, pesado, hab_0..2, especial (escolhe a animação da folha)
+	# núcleo do combate (Doc. de Design §2–3)
+	var postura := 100.0      # barra de postura: zerou = atordoado (STAGGERED)
+	var postura_max := 100.0
+	var postura_espera := 0.0 # sem pressão por este tempo, a postura volta
+	var cong_t := 0.0         # hitstop: congelado por alguns quadros
+	var parry_t := 0.0        # janela de aparar aberta
+	var pesado := false       # o golpe atual é o ataque pesado
 
 
 func c(chave: String, padrao = 0.0):
@@ -104,6 +118,10 @@ func iniciar(p_w, ator_selvagem: Actor, dados: Dictionary) -> void:
 	tutorial = Game.lutas == 0 and not chefe
 	Game.lutas += 1
 	cfg = GameData.cfg("batalha_campo", {})
+	nc = c("nucleo", {})
+	if sfx == null:
+		sfx = SfxCombate.new()
+		add_child(sfx)
 	_rng.randomize()
 	selvagem_ator = ator_selvagem
 	dados_selvagem = dados
@@ -194,6 +212,9 @@ func _comb(id: String, lado: String, a: Actor, bioma: Dictionary, nivel: int) ->
 		k.capa = Game.tem_equipado(id, "capa") and k.f.forcar_bioma(bioma)
 	k.est_max = float(c("estamina_max", 100))
 	k.est = k.est_max
+	var nuc: Dictionary = c("nucleo", {})
+	k.postura_max = float(nuc.get("postura_max_chefe" if lado == "boss" else "postura_max", 100))
+	k.postura = k.postura_max
 	return k
 
 
@@ -245,6 +266,8 @@ func _physics_process(dt: float) -> void:
 	if not _fim and chefe:
 		_checar_fase()
 		_atualizar_onda(dt)
+	if _carga_t >= 0.0:
+		_carga_t += dt
 	if not _fim:
 		_controle_jogador(dt)
 		_ia_selvagem(dt)
@@ -258,6 +281,18 @@ func _physics_process(dt: float) -> void:
 
 
 func _tick(k: Comb, dt: float) -> void:
+	# hitstop: o combatente atingido fica parado alguns quadros (partículas e som seguem)
+	if k.cong_t > 0.0:
+		k.cong_t -= dt
+		if k.cong_t <= 0.0:
+			k.a.process_mode = Node.PROCESS_MODE_INHERIT
+		return
+	k.parry_t = maxf(0.0, k.parry_t - dt)
+	# postura volta devagar fora de pressão
+	if k.postura_espera > 0.0:
+		k.postura_espera -= dt
+	elif k.estado != "atordoado":
+		k.postura = minf(k.postura_max, k.postura + float(nc.get("postura_regen_s", 18)) * dt)
 	for n in k.cds.keys():
 		k.cds[n] = maxf(0.0, k.cds[n] - dt)
 	k.invul = maxf(0.0, k.invul - dt)
@@ -294,18 +329,39 @@ func _tick(k: Comb, dt: float) -> void:
 		"recupera":
 			if k.t <= 0.0:
 				k.estado = "livre"
+		"aparando":
+			if k.t <= 0.0:
+				k.estado = "livre"
+		"atordoado":
+			if k.t <= 0.0:
+				k.estado = "recupera"
+				k.t = 0.25
+				k.postura = k.postura_max * float(nc.get("postura_volta", 0.5))
+				k.a.modulate = Color.WHITE
 
 
 func _mover_ator(k: Comb, dt: float) -> void:
 	var a := k.a
+	if k.cong_t > 0.0:
+		return
 	var mov := Vector2.ZERO
 	if k.dash_vel > 0.0:
 		mov += k.dash_dir * k.dash_vel * dt
+	var forte := k.empurrao.length() > 230.0
 	if k.empurrao.length() > 1.0:
 		mov += k.empurrao * dt
 		k.empurrao = k.empurrao.lerp(Vector2.ZERO, clampf(dt * 8.0, 0, 1))
 	if mov != Vector2.ZERO:
+		var antes := a.position
 		_deslocar(k, mov)
+		# empurrado com força contra obstáculo (pedra, árvore, borda): dano de postura e hitstop
+		if forte and a.position.distance_to(antes) < mov.length() * 0.4 and k.estado != "caido":
+			k.empurrao = Vector2.ZERO
+			_flutuante(a, "Bateu!", Color("ffb347"), 24)
+			sfx.tocar("parede")
+			_congelar([k], float(nc.get("hitstop_pesado", 0.07)))
+			w.tremer(float(nc.get("tremor_pesado", 0.4)))
+			_postura(k, float(nc.get("postura_parede", 25)))
 	a.set_meta("olhar_para", a.position + k.olhar * 40.0)
 	a.direcao(k.olhar)
 	a.definir_prof(w.escala_em(a.position.y))
@@ -353,17 +409,26 @@ func _controle_jogador(dt: float) -> void:
 func _input(e: InputEvent) -> void:
 	if not ativa or _fim or Game.bloqueado():
 		return
-	if mira_mouse and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		var sob := get_viewport().gui_get_hovered_control()
-		if (sob != null and sob.mouse_filter != Control.MOUSE_FILTER_IGNORE) or (hud_toque and hud_toque.ocupa(e.position)):
-			return  # clique num botão do HUD
-		acao("basico")
+	if mira_mouse and e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			var sob := get_viewport().gui_get_hovered_control()
+			if (sob != null and sob.mouse_filter != Control.MOUSE_FILTER_IGNORE) or (hud_toque and hud_toque.ocupa(e.position)):
+				return  # clique num botão do HUD
+			_carga_ini()
+		else:
+			_carga_soltar()
 	elif mira_mouse and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
 		acao("esquiva")
+	elif mira_mouse and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_MIDDLE:
+		acao("aparar")
+	elif e.is_action_released("atacar"):
+		_carga_soltar()
+	elif e.is_action_pressed("aparar"):
+		acao("aparar")
 	elif e.is_action_released("hab_3") and golpe_do_botao("hab", 2).get("campo") == "rebate":
 		_soltar_rebate()
 	elif e.is_action_pressed("atacar"):
-		acao("basico")
+		_carga_ini()
 	elif e.is_action_pressed("esquivar"):
 		acao("esquiva")
 	elif e.is_action_pressed("hab_1"):
@@ -440,6 +505,10 @@ func acao(tipo: String, i: int = 0) -> void:
 	match tipo:
 		"basico":
 			_tentar_golpe(k, BattleEngine.ATAQUE_BASICO, "basico", false)
+		"pesado":
+			_tentar_golpe(k, golpe_pesado(), "pesado", false)
+		"aparar":
+			_aparar(k)
 		"hab":
 			var habs := k.f.habilidades()
 			if i < habs.size():
@@ -483,6 +552,7 @@ func _esquivar(k: Comb) -> void:
 	k.invul = float(c("esquiva_invul_s", 0.32))
 	k.a.pular()
 	_rastro(k)
+	sfx.tocar("esquiva", -6.0)
 
 
 func _fim_tut_esquiva(desviou: bool) -> void:
@@ -535,12 +605,13 @@ func _tentar_golpe(k: Comb, g: Dictionary, chave: String, esp: bool) -> bool:
 		return false
 	if k.cds.get(chave, 0.0) > 0.0:
 		return false
-	var custo := 0.0 if esp else (float(c("custo_basico", 8)) if chave == "basico" else float(c("custo_habilidade", 18)))
+	var custo := 0.0 if esp else (float(c("custo_basico", 8)) if chave == "basico" else (float(nc.get("custo_pesado", 22)) if chave == "pesado" else float(c("custo_habilidade", 18))))
 	if k.est < custo:
 		_sem_folego(k)
 		return false
 	_gastar(k, custo)
-	k.cds[chave] = float(c("recarga_basico_s", 0.45)) if chave == "basico" else float(c("recarga_habilidade_s", 3.0))
+	k.cds[chave] = float(c("recarga_basico_s", 0.45)) if chave == "basico" else (float(nc.get("recarga_pesado_s", 0.8)) if chave == "pesado" else float(c("recarga_habilidade_s", 3.0)))
+	k.pesado = chave == "pesado"
 	if k.lado == "selvagem" and chave != "basico":
 		k.cds[chave] *= 1.4
 	k.golpe = g
@@ -568,7 +639,9 @@ func _tentar_golpe(k: Comb, g: Dictionary, chave: String, esp: bool) -> bool:
 			Engine.time_scale = 0.3
 			_dica("Esquive agora!  %s" % ("Clique direito ou Espaço" if mira_mouse else ("Toque em ESQUIVA" if Game.toque() else "Espaço ou K")), 30.0, Color("ff8d8d"))
 	else:
-		k.t = float(c("preparo_aliado_s", 0.12))
+		k.t = float(nc.get("preparo_pesado_s", 0.22)) if k.pesado else float(c("preparo_aliado_s", 0.12))
+		if k.pesado:
+			k.a.amassar(0.6)
 	_mensagem_golpe(k, g, esp)
 	return true
 
@@ -719,24 +792,190 @@ func _acertar(k: Comb, alvo: Comb, golpe: Dictionary = {}, especial = null,
 	if alvo.invul > 0.0:
 		_flutuante(alvo.a, "Esquiva perfeita!" if alvo.lado == "aliado" else "Esquivou", Color("8ff0ff"))
 		return false
+	if alvo.parry_t > 0.0:
+		_parry(alvo, k)
+		return false
 	if alvo.f.escudo > 0:
 		alvo.f.escudo = 0
 		_flutuante(alvo.a, "Bloqueou!", Color("8ff0ff"))
 		return false
 	var g := k.golpe if golpe.is_empty() else golpe
 	var rebate := _golpes_lote.reducao_rebate(alvo, k)
+	var pesado_hit := k.pesado and golpe.is_empty()
+	var esp_hit: bool = k.golpe_esp if especial == null else especial
+	var critico := pesado_hit or alvo.estado == "atordoado" or (alvo.estado == "recupera" and alvo.t > 0.5)
+	_mult_dano = float(nc.get("dano_atordoado", 1.5)) if alvo.estado == "atordoado" else 1.0
+	_critico_atual = critico
 	_aplicar(k, alvo, g, extra, rebate)
+	_mult_dano = 1.0
+	_critico_atual = false
+	_impacto(k, alvo, dir, pesado_hit, esp_hit, critico)
 	_golpes_lote.eco(k, alvo, g)
 	if not (k.golpe_esp if especial == null else especial):
 		k.f.carga = mini(k.f.carga_max, k.f.carga + 1)
 	if not (personalizado and chefe and alvo == selvagem):
 		var firm := float(cfg_chefe.get("firmeza", 1.0)) if chefe and alvo == selvagem else 1.0
-		alvo.empurrao = (k.olhar if dir == Vector2.ZERO else dir) * 260.0 * firm
-	_brilho(alvo.a, Color(2.2, 2.2, 2.2))
-	if alvo.lado == "aliado":
-		w.tremer(0.35)
+		alvo.empurrao = (k.olhar if dir == Vector2.ZERO else dir) * 260.0 * firm * (float(nc.get("pesado_empurrao", 1.8)) if pesado_hit else 1.0)
 	_checar_fim()
 	return true
+
+
+# =====================================================================
+# núcleo do combate: ataque pesado, aparar, postura, hitstop e "juice"
+# =====================================================================
+## Golpe pesado: o ataque básico com mais dano, mais empurrão e muito mais dano de postura.
+func golpe_pesado() -> Dictionary:
+	return {"nome": "Ataque Pesado", "texto": "Segure o ataque.", "passos": [{"t": "ataque", "dano_extra": int(nc.get("pesado_dano_extra", 2))}]}
+
+
+func _carga_ini() -> void:
+	_carga_t = 0.0
+
+
+func _carga_soltar() -> void:
+	if _carga_t < 0.0:
+		return
+	var segurou := _carga_t
+	_carga_t = -1.0
+	acao("pesado" if segurou >= float(nc.get("pesado_segurar_s", 0.35)) else "basico")
+
+
+func carregando() -> float:
+	return _carga_t
+
+
+## Aparar (parry): janela curta; se o golpe chega nela, o atacante perde muita postura e fica aberto.
+func _aparar(k: Comb) -> void:
+	if not (k.estado == "livre" or k.estado == "recupera") or k.cds.get("aparar", 0.0) > 0.0:
+		return
+	var custo := float(nc.get("parry_custo", 12))
+	if k.est < custo:
+		_sem_folego(k)
+		return
+	_gastar(k, custo)
+	k.cds["aparar"] = float(nc.get("parry_recarga_s", 0.5))
+	k.estado = "aparando"
+	k.parry_t = float(nc.get("parry_janela_s", 0.18))
+	k.t = k.parry_t + float(nc.get("parry_erro_s", 0.35))   # errou o tempo: fica exposto um instante
+	k.a.amassar(-0.4)
+	_brilho(k.a, Color(0.8, 1.5, 2.2))
+
+
+func _parry(defensor: Comb, atacante: Comb) -> void:
+	defensor.parry_t = 0.0
+	defensor.estado = "recupera"
+	defensor.t = 0.05
+	defensor.est = minf(defensor.est_max, defensor.est + 15.0)
+	atacante.dash_vel = 0.0
+	atacante.acertou = true
+	atacante.estado = "recupera"
+	atacante.t = float(nc.get("parry_punicao_s", 0.9))   # janela de contra-ataque
+	atacante.empurrao = (atacante.a.position - defensor.a.position).normalized() * 220.0
+	_flutuante(defensor.a, "Aparou!", Color("8ff0ff"), 34)
+	sfx.tocar("parry")
+	_branco(atacante.a)
+	atacante.a.amassar(1.0)
+	_particulas(atacante.a, (atacante.a.position - defensor.a.position), Color("bff6ff"), 10)
+	_congelar([defensor, atacante], float(nc.get("hitstop_parry", 0.1)))
+	w.tremer(float(nc.get("tremor_pesado", 0.4)))
+	_postura(atacante, float(nc.get("postura_parry", 50)))
+
+
+## Tira postura; zerou = atordoado (janela de punição e, mais tarde, de captura).
+func _postura(k: Comb, v: float) -> void:
+	if k.estado in ["caido", "atordoado"] or v <= 0.0:
+		return
+	k.postura = maxf(0.0, k.postura - v)
+	k.postura_espera = float(nc.get("postura_espera_s", 2.0))
+	if k.postura > 0.0:
+		return
+	# quebra de postura
+	if is_instance_valid(k.aviso):
+		k.aviso.queue_free()
+	k.dash_vel = 0.0
+	k.estado = "atordoado"
+	k.t = float(nc.get("atordoado_chefe_s" if (chefe and k == selvagem) else ("atordoado_aliado_s" if k == aliado else "atordoado_s"), 2.2))
+	k.a.modulate = Color(1.15, 1.1, 0.75)
+	_mensagem("Postura quebrada!" if k == selvagem else "%s ficou tonto!" % k.f.nome, Color("ffd34d") if k == selvagem else Color("ff8d8d"), 30)
+	_flutuante(k.a, "★ Atordoado", Color("ffd34d"), 30)
+	sfx.tocar("quebra")
+	_branco(k.a)
+	_congelar([k], float(nc.get("hitstop_quebra", 0.1)))
+	w.tremer(float(nc.get("tremor_quebra", 0.7)))
+
+
+func _congelar(ks: Array, s: float) -> void:
+	if s <= 0.0:
+		return
+	for k in ks:
+		k.cong_t = maxf(k.cong_t, s)
+		k.a.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## Flash 100% branco por uma fração de segundo.
+func _branco(a: Actor) -> void:
+	var antes := a.modulate
+	a.modulate = Color(8, 8, 8)
+	var tw := a.create_tween()
+	tw.tween_interval(float(nc.get("flash_s", 0.08)))
+	tw.tween_callback(func():
+		if is_instance_valid(a) and a.modulate.r > 4.0:
+			a.modulate = antes if antes.r < 4.0 else Color.WHITE)
+
+
+## Reação a um acerto: postura, flash, squash, partículas, hitstop, tremor e som (Doc. §2.2).
+func _impacto(k: Comb, alvo: Comb, dir: Vector2, pesado_hit: bool, esp_hit: bool, critico: bool) -> void:
+	var chave := "pesado" if pesado_hit else ("especial" if esp_hit else ("leve" if k.chave_golpe == "basico" else "habilidade"))
+	var pv := float(nc.get("postura_" + chave, 12))
+	if not k.f.bonus.is_empty():
+		pv *= float(nc.get("bonus_bioma_postura", 1.3))   # em casa no bioma: quebra mais rápido
+	var vetor := (alvo.a.position - k.a.position) if dir == Vector2.ZERO else dir
+	_branco(alvo.a)
+	alvo.a.amassar(1.0 if (pesado_hit or esp_hit) else 0.55)
+	_particulas(alvo.a, vetor, _cor_elem(k), int(nc.get("particulas", 6)))
+	sfx.tocar("pesado" if (pesado_hit or esp_hit) else "leve", -2.0 if k.lado == "aliado" else 0.0)
+	if pesado_hit or esp_hit or critico:
+		_congelar([k, alvo], float(nc.get("hitstop_pesado", 0.07)))
+	if pesado_hit or critico:
+		w.tremer(float(nc.get("tremor_pesado", 0.4)))
+	elif chefe and k == selvagem:
+		w.tremer(float(nc.get("tremor_chefe", 0.35)))
+	# golpe pesado interrompe o aviso do inimigo (TELEGRAPH → HIT_REACT)
+	if pesado_hit and alvo.estado == "preparo" and not (chefe and alvo == selvagem):
+		if is_instance_valid(alvo.aviso):
+			alvo.aviso.queue_free()
+		alvo.estado = "recupera"
+		alvo.t = 0.45
+		_flutuante(alvo.a, "Interrompido!", Color("ffb347"), 24)
+	_postura(alvo, pv)
+
+
+## ~6 partículas saindo na direção oposta à do golpe (mostram de onde veio a força).
+func _particulas(a: Actor, vetor: Vector2, cor: Color, n: int) -> void:
+	var p0 := _tela(a, 0.55)
+	var d := vetor.normalized() if vetor.length() > 0.1 else Vector2.UP
+	if w.m3d and w.projetar.is_valid():
+		var t1: Vector2 = w.projetar.call(a.position + d * 40.0, 0.5)
+		var t0: Vector2 = w.projetar.call(a.position, 0.5)
+		if (t1 - t0).length() > 0.5:
+			d = (t1 - t0).normalized()
+	for i in n:
+		var r := ColorRect.new()
+		var tam := _rng.randf_range(5, 10)
+		r.size = Vector2(tam, tam)
+		r.pivot_offset = r.size / 2.0
+		r.color = cor.lightened(_rng.randf_range(0.1, 0.5))
+		r.position = p0 - r.size / 2.0
+		r.rotation = _rng.randf() * TAU
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hud.add_child(r)
+		var ang := d.angle() + _rng.randf_range(-0.6, 0.6)
+		var fim := p0 + Vector2.from_angle(ang) * _rng.randf_range(40, 95) + Vector2(0, _rng.randf_range(-10, 20))
+		var tw := r.create_tween().set_parallel()
+		tw.tween_property(r, "position", fim - r.size / 2.0, 0.32).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(r, "modulate:a", 0.0, 0.32).set_delay(0.1)
+		tw.tween_property(r, "scale", Vector2(0.3, 0.3), 0.32)
+		tw.chain().tween_callback(r.queue_free)
 
 
 func _cor_elem(k: Comb) -> Color:
@@ -832,6 +1071,8 @@ func _dano(alvo: Comb, v: int, sem_reducao := false) -> void:
 		alvo.protetor_t = float(Game.regra("protetor_recarga_s", 10.0))
 		_flutuante(alvo.a, "Protetor −%d" % abs_v, Color("8ff0ff"), 24)
 		_brilho(alvo.a, Color(0.7, 1.4, 1.6))
+	if v > 0 and _mult_dano != 1.0:
+		v = int(ceil(v * _mult_dano))
 	if v > 0:
 		f.vida = maxi(0, f.vida - v)
 		f.marcadores += 1
@@ -839,7 +1080,10 @@ func _dano(alvo: Comb, v: int, sem_reducao := false) -> void:
 			alvo.a.tocar("derrota", true)
 		elif alvo.a.tocando() == "" or alvo.a.tocando() == "dano":
 			alvo.a.tocar("dano")
-		_flutuante(alvo.a, "-%d" % v, Color("ff5a5a"), 34)
+		if _critico_atual:
+			_flutuante(alvo.a, "-%d!" % v, Color("ffd34d"), 46)
+		else:
+			_flutuante(alvo.a, "-%d" % v, Color("ff5a5a"), 34)
 	else:
 		_flutuante(alvo.a, "0", Color(1, 1, 1, 0.85), 30)
 
@@ -1403,6 +1647,12 @@ func _mostrar_progresso(res: Dictionary) -> void:
 # visuais
 # =====================================================================
 func _desenhar_chao() -> void:
+	# segurando o ataque: anel que enche até o golpe pesado ficar pronto
+	if _carga_t > 0.08 and is_instance_valid(aliado.a):
+		var lim := float(nc.get("pesado_segurar_s", 0.35))
+		var fr := clampf(_carga_t / lim, 0, 1)
+		var cor := Color("ffd34d") if fr >= 1.0 else Color(1, 1, 1, 0.7)
+		_decal.draw_arc(aliado.a.position, 46.0, -PI / 2, -PI / 2 + TAU * fr, 40, cor, 6.0 if fr >= 1.0 else 4.0)
 	# onda de choque do chefe: círculo vermelho que vai enchendo até estourar
 	if not _onda.is_empty():
 		var pr := 1.0 - float(_onda["t"]) / maxf(0.01, float(_onda["dur"]))
@@ -1645,7 +1895,7 @@ func _painel_lutador(raiz: Control, k: Comb, pos: Vector2, com_est: bool) -> Dic
 	var nv := HudFW.label("Nv %d" % k.f.nivel, 12, HudFW.SUAVE)
 	topo.add_child(nv)
 	var linhas := {}
-	for m in [["vida", "heart", HudFW.VIDA], ["carga", "bolt", HudFW.CARGA]]:
+	for m in [["vida", "heart", HudFW.VIDA], ["postura", "shield", Color("ffd34d")], ["carga", "bolt", HudFW.CARGA]]:
 		var h := UIKit.hbox(7)
 		v.add_child(h)
 		h.add_child(UIKit.imagem(HudFW.icone(m[1]), Vector2(14, 14)))
@@ -1663,7 +1913,7 @@ func _painel_lutador(raiz: Control, k: Comb, pos: Vector2, com_est: bool) -> Dic
 	mar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mar.add_child(at)
 	v.add_child(mar)
-	return {"vida": linhas["vida"], "carga_m": linhas["carga"], "carga": at, "est": [], "painel": p}
+	return {"vida": linhas["vida"], "postura": linhas["postura"], "carga_m": linhas["carga"], "carga": at, "est": [], "painel": p}
 
 
 func _montar_botoes(raiz: Control) -> void:
@@ -1676,7 +1926,7 @@ func _montar_botoes(raiz: Control) -> void:
 	raiz.add_child(hud_toque)
 	_h["botoes"] = []
 	if not Game.toque():
-		var dica := HudFW.label("WASD move · mouse mira · clique (J) ataca · 1-3 habilidades · Q especial · clique direito/Espaço esquiva · R itens · C cartinhas", 13, HudFW.SUAVE)
+		var dica := HudFW.label("WASD move · clique (J) ataca, segure = pesado · botão do meio (Shift) apara · 1-3 habilidades · Q especial · clique direito/Espaço esquiva · R itens · C cartinhas", 13, HudFW.SUAVE)
 		dica.add_theme_constant_override("outline_size", 4)
 		dica.add_theme_color_override("font_outline_color", Color(HudFW.TINTA, 0.9))
 		dica.position = Vector2(33, 694)
@@ -1695,6 +1945,14 @@ func _atualizar_hud(dt: float) -> void:
 		var sv := bv.get_theme_stylebox("panel") as StyleBoxFlat
 		sv.bg_color = HudFW.VIDA if fr > 0.25 else HudFW.PERIGO
 		(h["vida"][1] as Label).text = "%d/%d" % [k.f.vida, k.f.vida_max]
+		if h.has("postura"):
+			var bp: Panel = h["postura"][0]
+			var frp := clampf(k.postura / maxf(1.0, k.postura_max), 0, 1)
+			bp.size.x = lerpf(bp.size.x, tot * frp, clampf(dt * 12.0, 0, 1))
+			bp.visible = bp.size.x > 3.0
+			var spst := bp.get_theme_stylebox("panel") as StyleBoxFlat
+			spst.bg_color = Color("ff7a3d") if k.estado == "atordoado" else (Color("ffd34d") if frp > 0.3 else Color("ff9f3d"))
+			(h["postura"][1] as Label).text = "Tonto" if k.estado == "atordoado" else "%d%%" % int(frp * 100)
 		var bc: Panel = h["carga_m"][0]
 		bc.size.x = tot * clampf(float(k.f.carga) / maxf(1.0, k.f.carga_max), 0, 1)
 		bc.visible = k.f.carga > 0

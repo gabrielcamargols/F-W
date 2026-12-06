@@ -656,6 +656,7 @@ func _sincronizar_atores() -> void:
 		s3.frame = sp.frame
 		s3.flip_h = sp.flip_h != (sp.scale.x < 0)
 		s3.pixel_size = absf(sp.scale.y) / T
+		s3.scale = Vector3(absf(sp.scale.x) / maxf(0.0001, absf(sp.scale.y)) if a.folha or a.deform != Vector2.ONE else 1.0, 1.0, 1.0)
 		s3.offset = Vector2(sp.offset.x, -sp.offset.y)
 		s3.modulate = a.modulate * sp.modulate
 		s3.visible = a.visible
