@@ -3,15 +3,15 @@
   "limpeza_2_5d": {"_nota": "Fase de transição para 2,5D: sem árvores e, na cidade, só as casas (lojas, fonte, enfeites e placas saem até ganharem arte nova).", "sem_arvores": true, "so_casas": true},
   "arvores_3d": {
    "_nota": "Árvores 3D do Drive (Assets Cenário Árvore). Ficam em parte das antigas matas, com 'espaco' mínimo em blocos; 'costa' = perto do mar, 'agua' = beira de lago/rio. 'escala' vale para todas (modelos ~6 m de altura). PROVISÓRIO.",
-   "ativo": true, "raio_transparencia": 2.4,
+   "ativo": true, "raio_transparencia": 3.2,
    "biomas": {
-    "floresta": {"espaco": 3.6, "modelos": ["Faun_World_Arvore_Antiga_Cosmo", "Faun_World_Arvore_Trepadeiras_Cosmo", "Faun_World_Pinheiro_Cosmo"]},
-    "lagoa": {"espaco": 4.5, "modelos": ["Faun_World_Salgueiro_Cosmo"], "costa": "Faun_World_Palmeira_Cosmo", "agua": "Faun_World_Mangue_Cosmo"},
-    "canion": {"espaco": 5.0, "modelos": ["Faun_World_Baoba_Cosmo", "Faun_World_Arvore_Retorcida_Cosmo", "Faun_World_Cacto_Florido_Cosmo"]}
+    "floresta": {"espaco": 4.4, "modelos": ["Faun_World_Arvore_Antiga_Cosmo", "Faun_World_Arvore_Trepadeiras_Cosmo", "Faun_World_Pinheiro_Cosmo"]},
+    "lagoa": {"espaco": 5.0, "modelos": ["Faun_World_Salgueiro_Cosmo"], "costa": "Faun_World_Palmeira_Cosmo", "agua": "Faun_World_Mangue_Cosmo"},
+    "canion": {"espaco": 5.5, "modelos": ["Faun_World_Baoba_Cosmo", "Faun_World_Arvore_Retorcida_Cosmo", "Faun_World_Cacto_Florido_Cosmo"]}
    },
    "cidade": ["Faun_World_Cerejeira_Ampla_Cosmo", "Faun_World_Cerejeira_Compacta_Cosmo"],
-   "altura_padrao": 3.8,
-   "alturas": {"Faun_World_Cacto_Florido_Cosmo": 2.4, "Faun_World_Cerejeira_Compacta_Cosmo": 3.0, "Faun_World_Cerejeira_Ampla_Cosmo": 3.6, "Faun_World_Arvore_Retorcida_Cosmo": 3.4, "Faun_World_Pinheiro_Cosmo": 4.2}
+   "altura_padrao": 6.2,
+   "alturas": {"Faun_World_Cacto_Florido_Cosmo": 3.4, "Faun_World_Cerejeira_Compacta_Cosmo": 4.8, "Faun_World_Cerejeira_Ampla_Cosmo": 5.6, "Faun_World_Arvore_Retorcida_Cosmo": 5.4, "Faun_World_Pinheiro_Cosmo": 7.0, "Faun_World_Palmeira_Cosmo": 6.6}
   },
   "grama_3d": {
    "_nota": "Grama modular 3D no lugar do capim desenhado (tufos por bloco de capim). Cores base/ponta por bioma a partir da paleta. PROVISÓRIO.",

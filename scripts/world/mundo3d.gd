@@ -38,6 +38,7 @@ var _arv_modelos := {}        # nome do GLB -> [{mesh, xform, mat}]
 var _arv_mats: Array = []
 var _arv_altura := {}         # nome -> altura do modelo (AABB)
 var _grama_mesh: Mesh
+var _mat_sombra_arv: ShaderMaterial
 var _grama_mats := {}         # bioma -> ShaderMaterial
 
 
@@ -513,7 +514,27 @@ func _arvores_chunk(k: Vector2i, pai: Node3D) -> void:
 			var p := w._centro(a["tile"]) as Vector2
 			var s: float = esc_base * float(a["escala"])
 			var b := Basis(Vector3.UP, deg_to_rad(float(a["rot"]))).scaled(Vector3.ONE * s)
-			bases.append(Transform3D(b, p3(p, _altura_px(p) - 0.05)))
+			bases.append(Transform3D(b, p3(p, _chao_tronco(p, 0.7 * s) - 0.12)))
+		# sombra de contato no chão, do tamanho da copa
+		var raio: float = alt_m * 0.32
+		var mms := MultiMesh.new()
+		mms.transform_format = MultiMesh.TRANSFORM_3D
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(2, 2)
+		mms.mesh = pm
+		mms.instance_count = bases.size()
+		for i in bases.size():
+			var o: Vector3 = (bases[i] as Transform3D).origin
+			var pp := Vector2(o.x, o.z) * T
+			mms.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(raio, 1, raio * 0.85)), Vector3(o.x, _altura_px(pp) + 0.06, o.z)))
+		var mis := MultiMeshInstance3D.new()
+		mis.multimesh = mms
+		if _mat_sombra_arv == null:
+			_mat_sombra_arv = ShaderMaterial.new()
+			_mat_sombra_arv.shader = preload("res://shaders/sombra_arvore.gdshader")
+		mis.material_override = _mat_sombra_arv
+		mis.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pai.add_child(mis)
 		for parte in _modelo_arvore(nome):
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -525,6 +546,15 @@ func _arvores_chunk(k: Vector2i, pai: Node3D) -> void:
 			mmi.multimesh = mm
 			mmi.material_override = parte["mat"]
 			pai.add_child(mmi)
+
+
+## Altura mais baixa do chão em volta do tronco: em encosta a raiz não fica no ar.
+func _chao_tronco(p: Vector2, raio: float) -> float:
+	var h := _altura_px(p)
+	for i in 8:
+		var a := TAU * i / 8.0
+		h = minf(h, _altura_px(p + Vector2(cos(a), sin(a)) * raio * T))
+	return h
 
 
 func _arvores_seguem_jogador() -> void:
@@ -581,7 +611,7 @@ func _grama_chunk(k: Vector2i, pai: Node3D) -> void:
 				var p: Vector2 = w._centro(Vector2i(x, y)) + off * T
 				var e := alt * (0.8 + float((hsh >> 16) & 15) / 40.0)
 				var b := Basis(Vector3.UP, float(hsh % 628) / 100.0).scaled(Vector3(e * 1.1, e, e * 1.1))
-				por_bioma[bid].append(Transform3D(b, p3(p, _altura_px(p) - 0.02)))
+				por_bioma[bid].append(Transform3D(b, p3(p, _chao_tronco(p, 0.3 * e) - 0.04)))
 	for bid in por_bioma:
 		var lst: Array = por_bioma[bid]
 		var mm := MultiMesh.new()
