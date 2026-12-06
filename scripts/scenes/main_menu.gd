@@ -23,6 +23,10 @@ func _ready() -> void:
 	sub.size = Vector2(1280, 44)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(sub)
+	# versão no canto: mostra qual build está rodando (navegador/APK/PC)
+	var ver := UIKit.label("versão %s" % str(GameData.cfg("versao_build", "?")), 14, Color(1, 1, 1, 0.75))
+	ver.position = Vector2(12, 8)
+	add_child(ver)
 
 	var v := UIKit.vbox(18)
 	v.position = Vector2(460, 392)

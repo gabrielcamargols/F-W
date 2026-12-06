@@ -103,6 +103,8 @@ func _ready() -> void:
 		add_child(load("res://tools/relevo_importar.gd").new())
 	if "--relevo-teste" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/relevo_teste.gd").new())
+	if "--salvo-combate-teste" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/salvo_combate_teste.gd").new())
 	if "--nucleo-teste" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/nucleo_teste.gd").new())
 	if "--sprites-teste" in OS.get_cmdline_user_args():
