@@ -478,6 +478,31 @@ func carregar_cena(raiz: Node, p_cfg: Dictionary) -> void:
 		if cs:
 			for m in cs.get_children():
 				centros[String(m.name)] = _bloco_de((m as Node2D).position)
+	# porto e ilhas (mapa desenhado): o cais de cada ilha marca a ilha inteira (terra ligada a ele)
+	porto = Vector2i(-1, -1)
+	if pts and pts.get_node_or_null("Porto"):
+		porto = _bloco_de((pts.get_node("Porto") as Node2D).position)
+	ilhas = []
+	ilha_de.resize(W * H)
+	ilha_de.fill(0)
+	for m in _filhos(raiz, "Ilhas"):
+		var cais := _bloco_de((m as Node2D).position)
+		ilhas.append({"id": String(m.name), "nome": String(m.get_meta("nome", m.name)), "cais": cais})
+		var k := ilhas.size()
+		var fila: Array[Vector2i] = [cais]
+		ilha_de[cais.y * W + cais.x] = k
+		var q := 0
+		while q < fila.size():
+			var t: Vector2i = fila[q]
+			q += 1
+			for d in DIRS4:
+				var n: Vector2i = t + d
+				if n.x < 0 or n.y < 0 or n.x >= W or n.y >= H:
+					continue
+				var j := n.y * W + n.x
+				if ilha_de[j] == 0 and bioma[j] != MAR:
+					ilha_de[j] = k
+					fila.append(n)
 	pontos_fauns = []
 	for m in _filhos(raiz, "PontosFauns"):
 		pontos_fauns.append({"pos": (m as Node2D).position, "raio": float(m.get("raio")), "maximo": int(m.get("maximo"))})

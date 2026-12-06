@@ -293,7 +293,8 @@ Como refazer o mapa depois de mudar o desenho:
 1. `python3 tools/mapa_do_desenho.py`. Ajuste `TELA` (recorte do print) se o desenho mudar de posição. Gera `data/mapa_desenho.png` (uma classe por bloco) e `data/mapa_desenho.json` (porto, cais da Domini, cachoeira, nomes das ilhas).
 2. `python3 tools/render_mapa_regioes.py` refaz a ilustração do Mapa das Regiões.
 3. Relevo 3D: rode os três passos da seção Relevo 3D (`--exportar-mapa2d`, `gerar_relevo.py`, `--importar-relevo`).
-- Para voltar ao mapa em anel, apague `"desenho"` em `data/mundo.json`. O mapa gerado agora vem do desenho (`"mapa_editavel": false`), e a cena antiga `scenes/mapa/mundo.tscn` ficou sem uso.
+- **Editar no Godot:** o mapa do desenho foi salvo como cena editável, `scenes/mapa/mundo.tscn` (`"mapa_editavel": true`). Pinte terreno, biomas e água nas camadas e arraste os nós Pontos/Porto e Ilhas/<id> (o cais de cada ilha). Depois de mudar terreno, biomas ou água, refaça o relevo 3D (passos `--exportar-mapa2d` → `gerar_relevo.py` → `--importar-relevo`).
+- Para gerar a cena de novo a partir do desenho: `godot --path . -- --congelar-mapa forcar`. Isso apaga as edições feitas na cena. Para voltar ao mapa em anel, apague `"desenho"` em `data/mundo.json` e congele de novo.
 - Teste: `-- --mapa-desenho-teste shots=/tmp/x`
 
 ## Barco 3D

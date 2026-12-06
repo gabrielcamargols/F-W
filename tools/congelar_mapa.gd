@@ -106,6 +106,19 @@ func _ready() -> void:
 	for bid in g.centros:
 		_marcador(cs, bid, _centro(g.centros[bid]), raiz)
 	_grupo(raiz, "PontosFauns")
+	# mapa desenhado: píer do porto e cais das ilhas (o barco leva de um ao outro)
+	if g.porto.x >= 0:
+		_marcador(pts, "Porto", _centro(g.porto), raiz)
+	var ilhas := _grupo(raiz, "Ilhas")
+	for il in g.ilhas:
+		var c: Vector2i = il.get("cais", Vector2i(-1, -1))
+		if c.x < 0:
+			continue
+		var m := Marker2D.new()
+		m.name = String(il["id"])
+		m.position = _centro(c)
+		m.set_meta("nome", il["nome"])
+		_add(ilhas, m, raiz)
 
 	var cena := PackedScene.new()
 	var err := cena.pack(raiz)
