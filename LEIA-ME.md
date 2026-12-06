@@ -209,7 +209,12 @@ degradês com borda irregular; `"relevo_mistura_nitidez"` (padrão 0,25) deixa a
 
 **Árvores 3D** (Drive · Assets Cenário Árvore): os modelos GLB ficam em `assets/arvores/` e entram
 em parte das antigas matas — Floresta (árvore antiga, trepadeiras, pinheiro), Lagoa (salgueiro;
-palmeira perto do mar; mangue na beira da água) e Cânion (baobá). O bloco do tronco bloqueia a passagem;
+palmeira perto do mar; mangue na beira da água), Cânion (baobá, árvore retorcida, cacto florido) e,
+na Cidade, cerejeiras (ampla e compacta) onde ficavam as árvores antigas. A altura de cada modelo fica em
+`arvores_3d.alturas`.
+
+**Grama 3D** (Drive · Assets Cenário Grama): cada bloco de capim ganha tufos 3D com as cores do bioma
+(`"grama_3d"`); o vento balança e as lâminas abrem quando o explorador passa. O bloco do tronco bloqueia a passagem;
 quando o explorador passa atrás de uma árvore, a copa fica vazada em xadrez. Ajustes em
 `data/config.json` → `"arvores_3d"` (espaçamento por bioma, escala, raio da transparência).
 

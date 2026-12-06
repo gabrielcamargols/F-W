@@ -36,6 +36,9 @@ var terreno: Terreno3DMundo   # relevo Terrain3D (quando existe)
 var _arv_chunk := {}          # Vector2i chunk -> [árvores 3D]
 var _arv_modelos := {}        # nome do GLB -> [{mesh, xform, mat}]
 var _arv_mats: Array = []
+var _arv_altura := {}         # nome -> altura do modelo (AABB)
+var _grama_mesh: Mesh
+var _grama_mats := {}         # bioma -> ShaderMaterial
 
 
 static func p3(p: Vector2, h: float = 0.0) -> Vector3:
@@ -432,6 +435,7 @@ func chunk_criado(k: Vector2i, n: Node2D) -> void:
 	if terreno == null:
 		_bloco_chunk(k, no)
 	_arvores_chunk(k, no)
+	_grama_chunk(k, no)
 	_chunks[k] = no
 
 
@@ -454,6 +458,7 @@ func _modelo_arvore(nome: String) -> Array:
 	var arq := "res://assets/arvores/%s.glb" % nome
 	if ResourceLoader.exists(arq):
 		var cena: Node = (load(arq) as PackedScene).instantiate()
+		var topo := 0.0
 		for mi in cena.find_children("*", "MeshInstance3D", true, false):
 			var xf: Transform3D = mi.transform
 			var pai: Node = mi.get_parent()
@@ -461,6 +466,8 @@ func _modelo_arvore(nome: String) -> Array:
 				xf = (pai as Node3D).transform * xf
 				pai = pai.get_parent()
 			var m: Mesh = mi.mesh
+			var ab: AABB = xf * m.get_aabb()
+			topo = maxf(topo, ab.end.y)
 			for s in m.get_surface_count():
 				var base := mi.get_active_material(s) as BaseMaterial3D
 				var sm := ShaderMaterial.new()
@@ -476,6 +483,7 @@ func _modelo_arvore(nome: String) -> Array:
 				var so := m if m.get_surface_count() == 1 else _superficie(m, s)
 				partes.append({"mesh": so, "xform": xf, "mat": sm})
 		cena.free()
+		_arv_altura[nome] = topo
 	_arv_modelos[nome] = partes
 	return partes
 
@@ -489,7 +497,7 @@ func _superficie(m: Mesh, s: int) -> Mesh:
 func _arvores_chunk(k: Vector2i, pai: Node3D) -> void:
 	if not _arv_chunk.has(k):
 		return
-	var esc_base := float(GameData.cfg("arvores_3d", {}).get("escala", 0.62))
+	var cfg_a: Dictionary = GameData.cfg("arvores_3d", {})
 	var por_modelo := {}
 	for a in _arv_chunk[k]:
 		if not por_modelo.has(a["modelo"]):
@@ -498,6 +506,9 @@ func _arvores_chunk(k: Vector2i, pai: Node3D) -> void:
 	for nome in por_modelo:
 		var lista: Array = por_modelo[nome]
 		var bases: Array = []
+		_modelo_arvore(nome)
+		var alt_m: float = float(cfg_a.get("alturas", {}).get(nome, cfg_a.get("altura_padrao", 3.8)))
+		var esc_base: float = alt_m / maxf(0.1, float(_arv_altura.get(nome, 6.0)))
 		for a in lista:
 			var p := w._centro(a["tile"]) as Vector2
 			var s: float = esc_base * float(a["escala"])
@@ -517,12 +528,73 @@ func _arvores_chunk(k: Vector2i, pai: Node3D) -> void:
 
 
 func _arvores_seguem_jogador() -> void:
-	if _arv_mats.is_empty() or w.jogador == null:
+	if w.jogador == null:
 		return
 	var p: Vector2 = w.jogador.position
 	var j := p3(p, _altura_px(p))
 	for m in _arv_mats:
 		m.set_shader_parameter("jogador", j)
+	for b in _grama_mats:
+		_grama_mats[b].set_shader_parameter("jogador", j)
+
+
+# ---------------- grama 3D (tufos no lugar do capim) ----------------
+func _mat_grama(bid: String, bc: Dictionary) -> ShaderMaterial:
+	if _grama_mats.has(bid):
+		return _grama_mats[bid]
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/grama_3d.gdshader")
+	m.set_shader_parameter("cor_base", Color(String(bc.get("base", "#315f32"))))
+	m.set_shader_parameter("cor_ponta", Color(String(bc.get("ponta", "#bfd64e"))))
+	if bc.has("detalhe"):
+		m.set_shader_parameter("textura_detalhe", load("res://assets/vegetacao/grama/%s.png" % bc["detalhe"]))
+		m.set_shader_parameter("intensidade_textura", float(bc.get("intensidade", 0.4)))
+	_grama_mats[bid] = m
+	return m
+
+
+func _grama_chunk(k: Vector2i, pai: Node3D) -> void:
+	var cfg: Dictionary = GameData.cfg("grama_3d", {})
+	if not bool(cfg.get("ativo", true)):
+		return
+	if _grama_mesh == null:
+		var cena: Node = (load("res://assets/vegetacao/grama/Grama_Base.glb") as PackedScene).instantiate()
+		_grama_mesh = (cena.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+		cena.free()
+	var biomas: Dictionary = cfg.get("biomas", {})
+	var n := int(cfg.get("tufos_por_bloco", 2))
+	var por_bioma := {}
+	for y in range(k.y * w.CHUNK, mini(w.H, (k.y + 1) * w.CHUNK)):
+		for x in range(k.x * w.CHUNK, mini(w.W, (k.x + 1) * w.CHUNK)):
+			if w.ch(x, y) != "\"":
+				continue
+			var bid: String = w._bid(x, y)
+			if not biomas.has(bid):
+				continue
+			if not por_bioma.has(bid):
+				por_bioma[bid] = []
+			var bc: Dictionary = biomas[bid]
+			var alt := float(bc.get("altura", cfg.get("altura", 0.7)))
+			for i in n:
+				var hsh: int = ((x * 73856093) ^ (y * 19349663) ^ (i * 83492791)) & 0xffffff
+				var off := Vector2(float(hsh & 255) / 255.0 - 0.5, float((hsh >> 8) & 255) / 255.0 - 0.5) * 0.8
+				var p: Vector2 = w._centro(Vector2i(x, y)) + off * T
+				var e := alt * (0.8 + float((hsh >> 16) & 15) / 40.0)
+				var b := Basis(Vector3.UP, float(hsh % 628) / 100.0).scaled(Vector3(e * 1.1, e, e * 1.1))
+				por_bioma[bid].append(Transform3D(b, p3(p, _altura_px(p) - 0.02)))
+	for bid in por_bioma:
+		var lst: Array = por_bioma[bid]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _grama_mesh
+		mm.instance_count = lst.size()
+		for i in lst.size():
+			mm.set_instance_transform(i, lst[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = _mat_grama(bid, biomas[bid])
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pai.add_child(mmi)
 
 
 func chunk_removido(k: Vector2i) -> void:

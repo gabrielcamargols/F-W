@@ -848,6 +848,8 @@ func _criar_chunk(k: Vector2i) -> Node2D:
 				continue
 			match c:
 				"\"":
+					if bool(GameData.cfg("grama_3d", {}).get("ativo", true)):
+						continue  # grama 3D (mundo3d)
 					var s := _sprite(_tex_obj("capim", bid, (x * 7 + y * 3) % 3), t, n, Vector2(((x * 13 + y * 5) % 9) - 4, 0), false)
 					s.flip_h = (x + y) % 2 == 0
 					if bid != "canion":

@@ -70,7 +70,17 @@ func limpar_2_5d(sem_arvores: bool, so_casas: bool) -> void:
 					por_(x, y, "g" if bi(x, y) == 0 else ".")
 	predios = ficam
 	var objs: Array = []
+	var cerejeiras: Array = GameData.cfg("arvores_3d", {}).get("cidade", [])
+	var n_cer := 0
 	for o in objetos:
+		if String(o["tipo"]).begins_with("arvore") and not cerejeiras.is_empty() and bool(GameData.cfg("arvores_3d", {}).get("ativo", true)):
+			# árvore da cidade vira cerejeira 3D no mesmo lugar (o bloco continua ocupado pelo tronco)
+			var tc: Vector2i = o["tile"]
+			por_(tc.x, tc.y, "T")
+			var hh: int = ((tc.x * 31 + tc.y * 17) * 2654435761) & 0xffff
+			arvores3d.append({"tile": tc, "modelo": cerejeiras[n_cer % cerejeiras.size()], "rot": float(hh % 360), "escala": 0.9 + float((hh >> 4) % 5) * 0.05})
+			n_cer += 1
+			continue
 		if o["tipo"] == "marcador":
 			objs.append(o)
 			continue
